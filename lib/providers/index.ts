@@ -1,6 +1,8 @@
 import { curated } from "./curated";
 import { google } from "./google";
+import { openMeteo } from "./openmeteo";
 import { ticketmaster } from "./ticketmaster";
-import type { EventsProvider, PlacesProvider } from "./types";
-export const placesProvider: PlacesProvider = google; // swap for a Google Places adapter later
+import type { EventsProvider, PlacesProvider, WeatherProvider } from "./types";
+export const placesProvider: PlacesProvider = google;
 export const eventProviders: EventsProvider[] = [curated, ticketmaster];
+export const weatherProvider: WeatherProvider = openMeteo;

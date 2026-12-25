@@ -5,6 +5,7 @@ import type { EventsProvider } from "./types";
 export const curated: EventsProvider = {
   name: "curated",
   async between({ country }) {
-    return (data as (Festival & { country: string })[]).filter(f => f.country.toLowerCase() === country.toLowerCase());
+    return (data as (Festival & { country: string })[]).filter(f => f.country.toLowerCase() === country.toLowerCase())
+      .map(f => ({ ...f, source: "Wanderboard's own list" }));
   },
 };

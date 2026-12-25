@@ -1,38 +1,80 @@
+import type { Style } from "./cost";
+
 export type Vibe = "food" | "nature" | "culture" | "city";
-export interface Location {
-     id: string; 
-     label: string; 
-     lat: number; 
-     lng: number; 
-     country: string 
+export type Pace = "relaxed" | "balanced" | "intensive";
+/** "unknown" is a real answer: never treat it as indoor or outdoor. */
+export type Exposure = "indoor" | "outdoor" | "unknown";
+
+export interface Location { id: string; label: string; lat: number; lng: number; country: string }
+
+export interface Place {
+  id: string;
+  name: string;
+  vibe: Vibe;
+  rating: number;
+  reviews: number;
+  ratingSource: "stars" | "popularity";
+  blurb: string;
+  lat: number;
+  lng: number;
+  priceLevel?: 0 | 1 | 2 | 3 | 4;
+  address?: string;
+  exposure: Exposure;
+  visitMins: number; // our estimate by place type, not provider data
+  /** Open periods as [open, close] minutes from Sunday 00:00 local time. undefined = not published. */
+  hours?: [number, number][];
+  /** undefined = not published, which is not the same as inaccessible. */
+  wheelchair?: boolean;
+  photo?: { name: string; by: string; byUri?: string };
+  closed?: boolean; // provider reports it temporarily or permanently closed
+  fetchedAt: string;
 }
-export interface Place { 
-    id: string; 
-    name: string; 
-    vibe: Vibe; 
-    rating: number; 
-    reviews: number; 
-    ratingSource: "stars" | "popularity"; 
-    blurb: string; 
-    lat: number; 
-    lng: number; 
-    priceLevel?: 0 | 1 | 2 | 3 | 4 
+
+// recurring=true: from/to are "MM-DD" and this year's dates are NOT verified. Otherwise full "YYYY-MM-DD".
+export interface Festival {
+  name: string;
+  venue: string;
+  from: string;
+  to: string;
+  blurb: string;
+  recurring: boolean;
+  url?: string;
+  source?: string;
+  checkedAt?: string;
 }
-// recurring=true: from/to are "MM-DD" (every year). Otherwise they are full "YYYY-MM-DD" dates.
-export interface Festival { 
-    name: string; 
-    venue: string; 
-    from: string; 
-    to: string; 
-    blurb: string; 
-    recurring: boolean; 
-    url?: string 
+
+export interface Entry {
+  id: string;
+  place: Place;
+  start: number; // minutes from midnight, derived by reflow() unless locked or done
+  dur: number;
+  travel: number; // estimated minutes from the previous entry
+  lockedAt?: number;
+  booking?: string;
+  notes?: string;
+  done?: boolean;
+  reportedClosed?: boolean;
 }
-export interface Day { 
-    n: number; 
-    date: string; 
-    color: string; 
-    region: string; 
-    places: Place[]; 
-    festivals: Festival[] 
+export interface TripDay { date: string; entries: Entry[]; festivals: Festival[] }
+export interface Version { rev: number; at: string; label: string; days: TripDay[] }
+export interface Trip {
+  id: string;
+  name: string;
+  location: Location;
+  radius: number;
+  style: Style;
+  pace: Pace;
+  vibes: Vibe[];
+  wheelchair: boolean;
+  budget?: number; // USD per person, whole trip. Hard limit for suggested swaps.
+  days: TripDay[];
+  rev: number; // bumped on every save; used for optimistic concurrency
+  updatedAt: string;
+  history: Version[]; // snapshots taken before each accepted adaptation or restore
 }
+
+export interface HourWeather { h: number; prob: number; mm: number; code: number; gust: number }
+export interface Forecast { days: Record<string, HourWeather[]>; source: string; fetchedAt: string }
+
+/** Used only by components/DayRibbon.tsx. The planner uses TripDay. */
+export interface Day { n: number; date: string; color: string; region: string; places: Place[]; festivals: Festival[] }

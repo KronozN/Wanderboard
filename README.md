@@ -1,20 +1,31 @@
 # Wanderboard
-Next.js trip planner: worldwide place search, compare (up to 3), rating sort, filters, colour-coded itinerary with festivals.
+Next.js trip planner: search a destination, compare postcards, build a day-by-day plan, and get suggested swaps when rain or a closure breaks it.
 
 ## Run
 ```bash
 corepack enable            # once, to get pnpm
-cp .env.example .env.local # add GOOGLE_PLACES_API_KEY (free, google.com/maps)
+cp .env.example .env.local # add GOOGLE_PLACES_API_KEY (Places API (New), Google Cloud)
 pnpm install && pnpm dev   # http://localhost:3000
+pnpm test && pnpm typecheck
 ```
 ## How it works
-`Search box -> /api/geocode (Photon) -> /api/places (GOOGLE/-> UI`, and `Build itinerary -> /api/events (curated + Ticketmaster)`.
-Providers live in `lib/providers/`; implement `PlacesProvider` / `EventsProvider` to add Google Places, Foursquare or PredictHQ and register them in `lib/providers/index.ts`. Keys stay server-side.
-- Google Places API gives a 1-5 rating score, not star ratings or review counts. The UI labels it "rating".
-- Festivals: Ticketmaster is strongest in the US/Europe. Add recurring ones per country in `data/festivals.json` (dates approximate, verify before travel).
-- Photon's public server is fair-use; self-host or switch geocoder for heavy traffic.
-- Sort default is ascending per spec: flip `DEFAULT_SORT` in `app/page.tsx`.
+- `lib/engine/` is the planner: pure, deterministic functions with no network or AI. `schedule.ts` groups and times stops, `adapt.ts` finds affected stops, scores alternatives and applies approved ones. Weights and rain thresholds are constants at the top of `adapt.ts`.
+- `lib/providers/` wraps outside services behind `PlacesProvider`, `EventsProvider` and `WeatherProvider`. Register replacements in `index.ts`. Keys stay server-side.
+- `lib/store.ts` keeps trips in this browser's local storage, with a revision check so two tabs can't overwrite each other. Replace this file to move to a server.
+- `lib/parseQuery.ts` reads phrases like "three days exploring Melbourne" with rules.
+
+## Rules the engine keeps
+- Nothing changes without approval. Locked, booked and completed stops are never swapped.
+- Unknown is not a pass: a place with unpublished hours is never suggested as an alternative, and wheelchair trips use confirmed entrances only.
+- Every accepted change keeps the previous version, which can be restored.
+
+## Known limits
+- Travel times are estimates from straight-line distance, not routes. Costs and visit lengths are also estimates.
+- Hours are for a regular week, not public holidays.
+- Forecasts reach about 16 days and are checked when a trip is opened, not in the background.
+- Festivals in `data/festivals.json` have approximate dates and are labelled unconfirmed. Ticketmaster is strongest in the US and Europe.
+- The API routes have no rate limit. Set a daily quota on the Google key before going public.
+- Check provider terms before launch: Google limits storing Places content (trips currently save it in the browser), Open-Meteo's free endpoint is non-commercial, and Photon's public server is fair-use.
 ## Deploy
 - Vercel: push to GitHub, import the repo, add the env vars in Project Settings.
 - Docker: `docker build -t wanderboard . && docker run -p 3000:3000 --env-file .env.local wanderboard`
-# Wanderboard

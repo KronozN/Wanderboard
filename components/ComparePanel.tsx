@@ -1,114 +1,48 @@
-import { Fragment } from "react";
+"use client";
+import { useState } from "react";
 import type { Place } from "@/lib/types";
 import { km } from "@/lib/geo";
-import { placeCost, STYLE, Style } from "@/lib/cost";
+import { styledCost, type Style } from "@/lib/cost";
+import { duration, openDaysPerWeek } from "@/lib/engine/time";
 
-type Row = {
-  label: string;
-  val: (p: Place) => number;
-  show: (n: number) => string;
-  best: "max" | "min";
-};
-export default function ComparePanel({
-  items,
-  center,
-  tier,
-  onRemove,
-  onClear,
-}: {
-  items: Place[];
-  center: { lat: number; lng: number };
-  tier: Style;
-  onRemove: (id: string) => void;
-  onClear: () => void;
+type Row = { label: string; show: (p: Place) => string; val?: (p: Place) => number; best?: "max" | "min" };
+export default function ComparePanel({ items, center, tier, onAdd, onMove, onRemove, onClear }: {
+  items: Place[]; center: { lat: number; lng: number }; tier: Style;
+  onAdd: (id: string) => void; onMove: (id: string, by: number) => void; onRemove: (id: string) => void; onClear: () => void;
 }) {
+  const [over, setOver] = useState(false);
   const rows: Row[] = [
-    {
-      label: "Rating",
-      val: (p) => p.rating,
-      show: (n) => `${n.toFixed(1)} ★`,
-      best: "max",
-    },
-    {
-      label: "Reviews",
-      val: (p) => p.reviews,
-      show: (n) => n.toLocaleString(),
-      best: "max",
-    },
-    {
-      label: "Est. cost pp",
-      val: (p) => Math.round(placeCost(p) * STYLE[tier].mult),
-      show: (n) => (n === 0 ? "Free" : `$${n}`),
-      best: "min",
-    },
-    {
-      label: "From centre",
-      val: (p) => km(center, p),
-      show: (n) => `${n.toFixed(1)} km`,
-      best: "min",
-    },
+    { label: "Google rating", val: p => p.rating, show: p => p.rating.toFixed(1), best: "max" },
+    { label: "Reviews", val: p => p.reviews, show: p => p.reviews.toLocaleString("en-AU"), best: "max" },
+    { label: "Est. cost per person", val: p => styledCost(p, tier), show: p => (styledCost(p, tier) ? `$${styledCost(p, tier)}` : "Free"), best: "min" },
+    { label: "From centre", val: p => km(center, p), show: p => `${km(center, p).toFixed(1)} km`, best: "min" },
+    { label: "Category", show: p => p.vibe },
+    { label: "Setting", show: p => (p.exposure === "unknown" ? "Not known" : p.exposure) },
+    { label: "Typical visit", show: p => duration(p.visitMins) },
+    { label: "Opening", show: p => { const n = openDaysPerWeek(p); return n === undefined ? "Not published" : `${n} days a week`; } },
+    { label: "Wheelchair entrance", show: p => (p.wheelchair === undefined ? "Not published" : p.wheelchair ? "Yes" : "No") },
   ];
-  const winner = (r: Row) => {
-    const v = items.map(r.val),
-      b = r.best === "max" ? Math.max(...v) : Math.min(...v);
-    return v.filter((x) => x === b).length === 1 ? v.indexOf(b) : -1; // ties have no winner
+  const isBest = (r: Row, p: Place) => {
+    if (!r.val || items.length < 2) return false;
+    const v = items.map(r.val), b = r.best === "max" ? Math.max(...v) : Math.min(...v);
+    return r.val(p) === b && v.filter(x => x === b).length === 1; // ties have no winner
   };
-  const wins = items.map(() => 0);
-  rows.forEach((r) => {
-    const w = winner(r);
-    if (w >= 0) wins[w]++;
-  });
-  const max = Math.max(...wins),
-    top = wins.indexOf(max);
-  const verdict =
-    items.length < 2
-      ? "Add one more place to compare."
-      : wins.filter((w) => w === max).length === 1
-        ? `${items[top].name} wins ${max} of ${rows.length} categories.`
-        : "Too close to call. Pick what matters most to you.";
   return (
-    <aside className="cmp" aria-label="Compare places">
-      <div className="cmp-top">
-        <b>Compare ({items.length}/3)</b>
-        <button onClick={onClear}>Clear</button>
-      </div>
-      <p className="cmp-verdict">{verdict}</p>
-      <div
-        className="cmp-grid"
-        style={{
-          gridTemplateColumns: `100px repeat(${items.length}, minmax(130px, 1fr))`,
-        }}
-      >
-        <span />
-        {items.map((p) => (
-          <div key={p.id} className="cmp-head">
-            <b>{p.name}</b>
-            <button
-              onClick={() => onRemove(p.id)}
-              aria-label={`Remove ${p.name}`}
-            >
-              ×
-            </button>
-          </div>
-        ))}
-        {rows.map((r) => {
-          const w = winner(r);
-          return (
-            <Fragment key={r.label}>
-              <span className="cmp-label">{r.label}</span>
-              {items.map((p, i) => (
-                <span
-                  key={p.id}
-                  className={i === w ? "cmp-cell best" : "cmp-cell"}
-                >
-                  {r.show(r.val(p))}
-                  {i === w && <em>Best</em>}
-                </span>
-              ))}
-            </Fragment>
-          );
-        })}
-      </div>
+    <aside className={`cmp ${over ? "over" : ""}`} aria-label="Compare places"
+      onDragOver={e => { if (e.dataTransfer.types.includes("text/place")) { e.preventDefault(); setOver(true); } }}
+      onDragLeave={() => setOver(false)}
+      onDrop={e => { e.preventDefault(); setOver(false); onAdd(e.dataTransfer.getData("text/place")); }}>
+      {items.length > 0 && <div className="cmp-top"><h2>Compare {items.length} of 3</h2><button onClick={onClear}>Clear</button></div>}
+      {items.length < 2 && <p>{items.length ? "Add another postcard to compare." : "Drag postcards here to compare them, or use their Compare button."}</p>}
+      {items.length > 0 && <div className="scroll"><table>
+        <thead><tr><td />{items.map((p, i) => <th key={p.id} scope="col">{p.name}
+          <span className="tools">
+            <button disabled={!i} onClick={() => onMove(p.id, -1)} aria-label={`Move ${p.name} left`}>←</button>
+            <button disabled={i === items.length - 1} onClick={() => onMove(p.id, 1)} aria-label={`Move ${p.name} right`}>→</button>
+            <button onClick={() => onRemove(p.id)} aria-label={`Remove ${p.name}`}>×</button>
+          </span></th>)}</tr></thead>
+        <tbody>{rows.map(r => <tr key={r.label}><th scope="row">{r.label}</th>{items.map(p => <td key={p.id} className={isBest(r, p) ? "best" : ""}>{r.show(p)}{isBest(r, p) && <em>Best</em>}</td>)}</tr>)}</tbody>
+      </table></div>}
     </aside>
   );
 }
