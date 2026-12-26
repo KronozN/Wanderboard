@@ -3,6 +3,10 @@ const MS_PER_HOUR = 60 * 60 * 1000;
 
 export const formatNumber = (value: number) => value.toLocaleString(LOCALE);
 
+/** "1 day", "3 days". Give the plural when it isn't formed with an s. */
+export const plural = (count: number, one: string, many = `${one}s`): string =>
+  `${count} ${count === 1 ? one : many}`;
+
 export const formatClock = (iso: string) =>
   new Date(iso).toLocaleTimeString(LOCALE, {
     hour: "2-digit",

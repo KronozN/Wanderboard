@@ -51,6 +51,7 @@ const trip = (ps: Place[], x: Partial<Trip> = {}): Trip => ({
   pace: "balanced",
   vibes: [],
   wheelchair: false,
+  travellers: 1,
   rev: 3,
   updatedAt: "",
   history: [],
@@ -275,6 +276,20 @@ describe("inputs", () => {
       { place: "Brisbane", style: "budget" },
     ],
     ["Food in Hanoi for two days", { place: "Hanoi", days: 2 }],
+    ["Rome in 3 days", { place: "Rome", days: 3 }],
+    ["Melbourne for three days", { place: "Melbourne", days: 3 }],
+    ["Two weeks in Japan", { place: "Japan", days: 14 }],
+    ["Rome for a weekend", { place: "Rome", days: 2 }],
+    ["Cheap weekend Lisbon", { place: "Lisbon", days: 2, style: "budget" }],
+    ["Food tour of Bangkok", { place: "Bangkok", vibes: ["food"] }],
+    [
+      "4 days in Sydney for 2 people under $1,500",
+      { place: "Sydney", days: 4, travellers: 2, budget: 1500 },
+    ],
+    [
+      "Hobart for a family of four with a $2k budget",
+      { place: "Hobart", travellers: 4, budget: 2000, style: undefined },
+    ],
     ["Mexico City", { place: "Mexico City", vibes: [] }],
     ["Port Moresby", { place: "Port Moresby" }],
   ])("reads %s", (q, want) => expect(parseQuery(q)).toMatchObject(want));

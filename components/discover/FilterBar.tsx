@@ -1,5 +1,5 @@
+import VibeButtons from "@/components/VibeButtons";
 import { ANY_PRICE, SORTS, type Filters, type Sort } from "@/lib/placeFilters";
-import { VIBES, type Vibe } from "@/lib/types";
 
 interface Props {
   filters: Filters;
@@ -15,25 +15,14 @@ export default function FilterBar({
   onRadiusChange,
 }: Props) {
   const { vibes, wheelchair, maxPrice, sort } = filters;
-  const toggleVibe = (vibe: Vibe) =>
-    onChange({
-      vibes: vibes.includes(vibe)
-        ? vibes.filter((other) => other !== vibe)
-        : [...vibes, vibe],
-    });
 
   return (
     <section className="filters" aria-label="Filters">
       <div className="chips" role="group" aria-label="Vibe">
-        {VIBES.map((vibe) => (
-          <button
-            key={vibe}
-            aria-pressed={vibes.includes(vibe)}
-            onClick={() => toggleVibe(vibe)}
-          >
-            {vibe}
-          </button>
-        ))}
+        <VibeButtons
+          selected={vibes}
+          onChange={(vibes) => onChange({ vibes })}
+        />
         <button
           aria-pressed={wheelchair}
           onClick={() => onChange({ wheelchair: !wheelchair })}

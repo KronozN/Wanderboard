@@ -1,5 +1,5 @@
 import { sumBy } from "./list";
-import type { Place, TripDay } from "./types";
+import type { Place, Trip, TripDay } from "./types";
 
 export const STYLE = {
   budget: { label: "Budget", multiplier: 0.6 },
@@ -16,7 +16,8 @@ const COST_BY_VIBE = { food: 15, nature: 5, culture: 10, city: 15 };
 /** USD per day for meals, local transport and shared lodging. Tune this. */
 const DAILY_BASE = 65;
 
-const placeCost = (place: Place) =>
+/** USD, before the style multiplier. */
+export const placeCost = (place: Place) =>
   place.priceLevel !== undefined
     ? COST_BY_PRICE_LEVEL[place.priceLevel]
     : COST_BY_VIBE[place.vibe];
@@ -24,11 +25,25 @@ const placeCost = (place: Place) =>
 export const styledCost = (place: Place, style: Style) =>
   Math.round(placeCost(place) * STYLE[style].multiplier);
 
+/** Per person. */
 export const dayCost = (day: TripDay, style: Style) =>
   Math.round(
     (DAILY_BASE + sumBy(day.entries, (entry) => placeCost(entry.place))) *
       STYLE[style].multiplier,
   );
 
+/** Per person. */
 export const tripCost = (days: TripDay[], style: Style) =>
   sumBy(days, (day) => dayCost(day, style));
+
+/** For everyone travelling. */
+export const groupCost = ({ days, style, travellers }: Trip) =>
+  tripCost(days, style) * travellers;
+
+/** For everyone travelling. undefined when no budget was given. */
+export const groupBudget = ({ budget, travellers }: Trip) =>
+  budget === undefined ? undefined : Math.round(budget * travellers);
+
+/** The least one person can spend in a day, when every stop is free. */
+export const minDayCost = (style: Style) =>
+  Math.round(DAILY_BASE * STYLE[style].multiplier);

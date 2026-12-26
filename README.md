@@ -1,5 +1,5 @@
 # Wanderboard
-Next.js trip planner: search a destination, compare postcards, build a day-by-day plan, and get suggested swaps when rain or a closure breaks it.
+Next.js trip planner that builds an itinerary around what the traveller asks for. Say where, when, how many people, how much and what you enjoy, and it plans the trip, or explains what your budget does cover. You can also search a destination, compare postcards and plan by hand. Either way it suggests swaps when rain or a closure breaks the plan.
 
 ## Run
 ```bash
@@ -10,10 +10,11 @@ pnpm test && pnpm typecheck
 ```
 ## How it works
 - `lib/engine/` is the planner: pure, deterministic functions with no network or AI. `build.ts` groups stops into days and orders them, `schedule.ts` times them and reports issues, `edit.ts` moves them, and `adapt.ts` finds affected stops, scores alternatives and applies approved ones. Scoring weights are at the top of `adapt.ts`, rain and wind thresholds at the top of `weather.ts`.
+- `lib/autoPlan.ts` is behind "Plan for me". It picks the most comfortable style the budget covers, then drops pricier places. If that still costs too much, it offers a shorter trip or the cheapest plan it found.
 - `lib/providers/` wraps outside services behind `PlacesProvider`, `EventsProvider` and `WeatherProvider`. Register replacements in `index.ts`. Keys stay server-side.
-- `hooks/` holds state and data loading for the screens. `components/discover/` and `components/planner/` hold the parts of each screen.
+- `hooks/` holds state and data loading for the screens. `components/discover/`, `components/autoplan/` and `components/planner/` hold the parts of each screen.
 - `lib/store.ts` keeps trips in this browser's local storage, with a revision check so two tabs can't overwrite each other. Replace this file to move to a server.
-- `lib/parseQuery.ts` reads phrases like "three days exploring Melbourne" with rules.
+- `lib/parseQuery.ts` reads phrases like "three days exploring Melbourne" or "4 days in Sydney for 2 people under $1500" with rules.
 
 ## Rules the engine keeps
 - Nothing changes without approval. Locked, booked and completed stops are never swapped.
@@ -24,6 +25,7 @@ pnpm test && pnpm typecheck
 - Travel times are estimates from straight-line distance, not routes. Costs and visit lengths are also estimates.
 - Hours are for a regular week, not public holidays.
 - Forecasts reach about 16 days and are checked when a trip is opened, not in the background.
+- Budgets and costs are in US dollars. Flights are not included.
 - Festivals in `data/festivals.json` have approximate dates and are labelled unconfirmed. Ticketmaster is strongest in the US and Europe.
 - The API routes have no rate limit. Set a daily quota on the Google key before going public.
 - Check provider terms before launch: Google limits storing Places content (trips currently save it in the browser), Open-Meteo's free endpoint is non-commercial, and Photon's public server is fair-use.

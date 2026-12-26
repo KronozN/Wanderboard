@@ -9,6 +9,7 @@ import type { Trip } from "@/lib/types";
 import AdaptPanel from "./AdaptPanel";
 import DayPlan from "./DayPlan";
 import DayRail from "./DayRail";
+import PlanNotes from "./PlanNotes";
 import RouteSketch from "./RouteSketch";
 import TripHeader from "./TripHeader";
 import VersionHistory from "./VersionHistory";
@@ -60,6 +61,7 @@ export default function Workspace({ trip }: { trip: Trip }) {
         />
         <aside className="side">
           <AdaptPanel trip={trip} adaptation={adaptation} />
+          <PlanNotes notes={trip.planNotes} />
           <WeatherSummary
             date={trip.days[activeDay].date}
             today={today}

@@ -8,7 +8,11 @@ import PlanForm from "@/components/discover/PlanForm";
 import { useCompare } from "@/hooks/useCompare";
 import { useDestinationSearch } from "@/hooks/useDestinationSearch";
 import { usePlaces } from "@/hooks/usePlaces";
-import type { PlanOptions } from "@/lib/createTrip";
+import {
+  DEFAULT_PLAN,
+  planFromQuery,
+  type PlanOptions,
+} from "@/lib/createTrip";
 import { addDays, localToday } from "@/lib/engine/time";
 import { parseQuery } from "@/lib/parseQuery";
 import {
@@ -20,13 +24,6 @@ import { useStore } from "@/lib/store";
 import type { Location } from "@/lib/types";
 
 const DEFAULT_RADIUS_KM = 15;
-const DEFAULT_PLAN: PlanOptions = {
-  start: "",
-  days: 3,
-  pace: "balanced",
-  style: "comfort",
-  budget: "",
-};
 
 export default function Discover() {
   const store = useStore();
@@ -64,8 +61,7 @@ export default function Discover() {
     setLocation(chosen);
     setQuery(chosen.label);
     updateFilters({ vibes: parsed.vibes });
-    if (parsed.days) updatePlan({ days: parsed.days });
-    if (parsed.style) updatePlan({ style: parsed.style });
+    updatePlan(planFromQuery(parsed));
   }
 
   return (

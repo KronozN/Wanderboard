@@ -1,5 +1,13 @@
 [
 {"name":"Tet (Lunar New Year)","country":"Vietnam","venue":"Nationwide","from":"01-20","to":"02-20","blurb":"Flower streets and lion dances. Dates shift yearly.","recurring":true},
-{"name":"Da Nang Fireworks Festival","country":"Vietnam","venue":"Da Nang","from":"06-01","to":"07-15","blurb":"Fireworks over the Han River on festival nights.","recurring":true},
-{"name":"Mid-Autumn Festival","country":"Vietnam","venue":"Hanoi","from":"09-10","to":"10-05","blurb":"Lantern streets in the Old Quarter. Dates shift yearly.","recurring":true}
+{"name":"Da Nang Fireworks Festival","country":"Vietnam","venue":"Da Nang","at":{"lat":16.06,"lng":108.22},"from":"06-01","to":"07-15","blurb":"Fireworks over the Han River on festival nights.","recurring":true},
+{"name":"Mid-Autumn Festival","country":"Vietnam","venue":"Hanoi","at":{"lat":21.03,"lng":105.85},"from":"09-10","to":"10-05","blurb":"Lantern streets in the Old Quarter. Dates shift yearly.","recurring":true},
+{"name":"Sydney Festival","country":"Australia","venue":"Sydney","at":{"lat":-33.87,"lng":151.21},"from":"01-04","to":"01-28","blurb":"Theatre, music and art across the city.","recurring":true},
+{"name":"Vivid Sydney","country":"Australia","venue":"Sydney","at":{"lat":-33.87,"lng":151.21},"from":"05-20","to":"06-20","blurb":"Light installations around the harbour after dark.","recurring":true},
+{"name":"Moomba Festival","country":"Australia","venue":"Melbourne","at":{"lat":-37.81,"lng":144.96},"from":"03-05","to":"03-15","blurb":"Parade, rides and river events over the Labour Day weekend.","recurring":true},
+{"name":"Melbourne International Comedy Festival","country":"Australia","venue":"Melbourne","at":{"lat":-37.81,"lng":144.96},"from":"03-20","to":"04-25","blurb":"Stand-up in venues around the city centre.","recurring":true},
+{"name":"Dark Mofo","country":"Australia","venue":"Hobart","at":{"lat":-42.88,"lng":147.33},"from":"06-05","to":"06-25","blurb":"Midwinter art, music and food. Not held every year.","recurring":true},
+{"name":"Indra Jatra","country":"Nepal","venue":"Kathmandu","at":{"lat":27.7,"lng":85.31},"from":"08-28","to":"09-30","blurb":"Chariot processions and masked dances around Durbar Square. Dates shift yearly.","recurring":true},
+{"name":"Dashain","country":"Nepal","venue":"Nationwide","from":"09-15","to":"10-31","blurb":"Nepal's longest festival. Many shops and offices close. Dates shift yearly.","recurring":true},
+{"name":"Tihar","country":"Nepal","venue":"Nationwide","from":"10-15","to":"11-20","blurb":"Five days of lamps and marigolds. Dates shift yearly.","recurring":true}
 ]
