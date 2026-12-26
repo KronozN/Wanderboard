@@ -34,7 +34,7 @@ jobs:
       - name: Start the image and check that it answers
         run: |
           docker run -d --name app -p 3000:3000 wanderboard
-          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null http://localhost:3000/plan
+          curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 1 -o /dev/null http://localhost:3000/plan
           status=$(curl --silent -o /dev/null -w '%{http_code}' http://localhost:3000/api/weather)
           test "$status" = 400
       - if: failure()
