@@ -33,6 +33,16 @@ export default function DestinationInput({
           ))}
         </ul>
       )}
+      <p className="muted">
+        Destinations ©{" "}
+        <a
+          href="https://www.openstreetmap.org/copyright"
+          target="_blank"
+          rel="noreferrer"
+        >
+          OpenStreetMap contributors
+        </a>
+      </p>
     </div>
   );
 }

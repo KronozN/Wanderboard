@@ -1,4 +1,5 @@
 import { useState } from "react";
+import PlacesCredit from "@/components/PlacesCredit";
 import { useAdaptation } from "@/hooks/useAdaptation";
 import { useForecast } from "@/hooks/useForecast";
 import { useNearbyPlaces } from "@/hooks/useNearbyPlaces";
@@ -75,6 +76,7 @@ export default function Workspace({ trip }: { trip: Trip }) {
           <VersionHistory history={trip.history} onRestore={restore} />
         </aside>
       </div>
+      <PlacesCredit />
     </>
   );
 }

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
+import PlacesCredit from "@/components/PlacesCredit";
 import { errorMessage } from "@/lib/client";
 import { quality } from "@/lib/engine/schedule";
 import { duration } from "@/lib/engine/time";
-import type { Place } from "@/lib/types";
+import type { Place, PlaceSearch } from "@/lib/types";
 
 const MAX_RESULTS = 12;
 
@@ -30,7 +31,7 @@ const describeAccess = ({ wheelchair }: Place) =>
     : "wheelchair access not confirmed";
 
 interface Props {
-  loadPlaces: () => Promise<Place[]>;
+  loadPlaces: () => Promise<PlaceSearch>;
   usedIds: Set<string>;
   /** Whether the trip needs wheelchair access. */
   wheelchair: boolean;
@@ -45,20 +46,20 @@ export default function ActivityPicker({
   onPick,
   onClose,
 }: Props) {
-  const [places, setPlaces] = useState<Place[] | null>(null);
+  const [nearby, setNearby] = useState<PlaceSearch | null>(null);
   const [filter, setFilter] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
     loadPlaces()
-      .then(setPlaces)
+      .then(setNearby)
       .catch((e) => setError(errorMessage(e)));
   }, [loadPlaces]);
 
   function renderResults() {
     if (error) return <p role="alert">{error}</p>;
-    if (!places) return <p className="muted">Loading nearby places…</p>;
-    const matches = findMatches(places, usedIds, filter);
+    if (!nearby) return <p className="muted">Loading nearby places…</p>;
+    const matches = findMatches(nearby.places, usedIds, filter);
     if (!matches.length) return <p>No matching places nearby.</p>;
     return (
       <ul>
@@ -92,7 +93,13 @@ export default function ActivityPicker({
         />
         <button onClick={onClose}>Cancel</button>
       </div>
+      {nearby?.warnings.map((warning) => (
+        <p key={warning} role="status">
+          {warning}
+        </p>
+      ))}
       {renderResults()}
+      <PlacesCredit />
     </section>
   );
 }

@@ -1,7 +1,11 @@
+import { isIsoDate } from "../engine/time";
 import type { Festival } from "../types";
-import { ProviderError, type EventsProvider } from "./types";
+import { requestJson } from "./request";
+import type { EventsProvider } from "./types";
 
 const CACHE_SECONDS = 6 * 60 * 60;
+
+const MAX_EVENTS = 100;
 
 interface TicketmasterEvent {
   name: string;
@@ -10,9 +14,14 @@ interface TicketmasterEvent {
   _embedded?: { venues?: { name?: string }[] };
 }
 
+interface TicketmasterResponse {
+  _embedded?: { events?: TicketmasterEvent[] };
+  page?: { totalElements?: number };
+}
+
 function toFestivals(event: TicketmasterEvent, checkedAt: string): Festival[] {
   const date = event.dates?.start?.localDate;
-  if (!date) return [];
+  if (!date || !isIsoDate(date)) return [];
   return [
     {
       name: event.name,
@@ -32,30 +41,30 @@ export const ticketmaster: EventsProvider = {
   name: "Ticketmaster",
   async between({ lat, lng }, from, to) {
     const key = process.env.TICKETMASTER_API_KEY;
-    if (!key) return []; // optional provider
+    if (!key) return { events: [], warnings: [] }; // optional provider
     const params = new URLSearchParams({
       apikey: key,
       latlong: `${lat},${lng}`,
       radius: "50",
       unit: "km",
       classificationName: "festival",
-      size: "20",
+      size: String(MAX_EVENTS),
       sort: "date,asc",
       startDateTime: `${from}T00:00:00Z`,
       endDateTime: `${to}T23:59:59Z`,
     });
-    const response = await fetch(
+    const { body, fetchedAt } = await requestJson<TicketmasterResponse>(
+      "Ticketmaster",
       `https://app.ticketmaster.com/discovery/v2/events.json?${params}`,
       { next: { revalidate: CACHE_SECONDS } },
     );
-    if (!response.ok)
-      throw new ProviderError(`Ticketmaster returned ${response.status}`);
-
-    const body = await response.json();
-    // A cached response keeps its original date header, so this is when the data was really fetched.
-    const fetchedAt = response.headers.get("date") ?? Date.now();
-    const checkedAt = new Date(fetchedAt).toISOString();
-    const events: TicketmasterEvent[] = body._embedded?.events ?? [];
-    return events.flatMap((event) => toFestivals(event, checkedAt));
+    const events = body._embedded?.events ?? [];
+    const isCut = (body.page?.totalElements ?? 0) > events.length;
+    return {
+      events: events.flatMap((event) => toFestivals(event, fetchedAt)),
+      warnings: isCut
+        ? ["Ticketmaster lists more events than are included here."]
+        : [],
+    };
   },
 };

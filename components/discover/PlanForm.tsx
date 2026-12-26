@@ -13,6 +13,8 @@ interface Props {
   location: Location;
   radius: number;
   places: Place[];
+  /** Gaps in the place search, to note on the trip. */
+  placeWarnings: string[];
   filters: Filters;
   savedIds: Set<string>;
   plan: PlanOptions;
@@ -23,6 +25,7 @@ export default function PlanForm({
   location,
   radius,
   places,
+  placeWarnings,
   filters,
   savedIds,
   plan,
@@ -47,7 +50,7 @@ export default function PlanForm({
       savedIds,
       plan,
       festivals: festivals.events,
-      planNotes: festivals.warnings,
+      planNotes: [...placeWarnings, ...festivals.warnings],
     });
     setBuilding(false);
 

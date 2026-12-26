@@ -8,13 +8,13 @@ import {
   type Picks,
   type Proposal,
 } from "@/lib/engine/adapt";
-import type { Forecast, Place, Trip } from "@/lib/types";
+import type { Forecast, PlaceSearch, Trip } from "@/lib/types";
 
 interface AdaptationInput {
   trip: Trip;
   forecast: Forecast | null;
   today: string;
-  loadPlaces: () => Promise<Place[]>;
+  loadPlaces: () => Promise<PlaceSearch>;
   save: (trip: Trip) => boolean;
 }
 
@@ -27,6 +27,8 @@ export function useAdaptation({
   save,
 }: AdaptationInput) {
   const [proposal, setProposal] = useState<Proposal | null>(null);
+  /** Gaps in the search behind the proposal. */
+  const [warnings, setWarnings] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const affected = useMemo(
@@ -45,7 +47,9 @@ export function useAdaptation({
         ...(usesForecast && forecast ? [forecast.source] : []),
         "Google Places",
       ];
-      setProposal(propose(trip, affected, await loadPlaces(), sources));
+      const nearby = await loadPlaces();
+      setProposal(propose(trip, affected, nearby.places, sources));
+      setWarnings(nearby.warnings);
     } catch (e) {
       setError(`Couldn't look for alternatives. ${errorMessage(e)}`);
     }
@@ -64,6 +68,6 @@ export function useAdaptation({
     else if (save(result.trip)) dismiss();
   }
 
-  return { affected, proposal, busy, error, check, apply, dismiss };
+  return { affected, proposal, warnings, busy, error, check, apply, dismiss };
 }
 export type Adaptation = ReturnType<typeof useAdaptation>;

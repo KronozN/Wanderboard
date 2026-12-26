@@ -34,14 +34,28 @@ function summarise({ date, today, forecast, error }: Props): string {
 }
 
 export default function WeatherSummary(props: Props) {
-  const { forecast } = props;
+  const { date, forecast } = props;
   return (
     <section>
       <h2>Weather</h2>
       <p>{summarise(props)}</p>
+      {forecast?.incompleteDates?.includes(date) && (
+        <p>
+          Some rain or wind figures are missing for this day, so a problem could
+          be missed.
+        </p>
+      )}
       {forecast && (
         <p className="muted">
-          {forecast.source}, updated {timeAgo(forecast.fetchedAt)}.
+          Weather data by{" "}
+          {forecast.sourceUrl ? (
+            <a href={forecast.sourceUrl} target="_blank" rel="noreferrer">
+              {forecast.source}
+            </a>
+          ) : (
+            forecast.source
+          )}
+          , updated {timeAgo(forecast.fetchedAt)}.
         </p>
       )}
     </section>

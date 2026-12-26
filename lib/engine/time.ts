@@ -15,6 +15,13 @@ export function addDays(isoDate: string, count: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** True for a real calendar date written YYYY-MM-DD, so not for 2027-02-31. */
+export function isIsoDate(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const date = utcMidnight(text);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
+}
+
 /** Days in a trip, counting both the first and last. NaN when either date is incomplete. */
 export const tripLength = (firstDay: string, lastDay: string) =>
   (utcMidnight(lastDay).getTime() - utcMidnight(firstDay).getTime()) /

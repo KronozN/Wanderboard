@@ -23,16 +23,16 @@ export type OverBudgetResult = Extract<AutoPlanResult, { kind: "overBudget" }>;
 async function planFromAnswers(answers: TripAnswers): Promise<AutoPlanResult> {
   const { location, plan } = answers;
   const lastDay = lastDayOf(plan.start, plan.days);
-  const [places, festivals] = await Promise.all([
+  const [nearby, festivals] = await Promise.all([
     fetchPlaces(location, SEARCH_RADIUS_KM),
     fetchFestivals(location, plan.start, lastDay),
   ]);
   return autoPlan({
     ...answers,
     radius: SEARCH_RADIUS_KM,
-    places,
+    places: nearby.places,
     festivals: festivals.events,
-    planNotes: festivals.warnings,
+    planNotes: [...nearby.warnings, ...festivals.warnings],
   });
 }
 

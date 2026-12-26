@@ -1,5 +1,5 @@
 import type { Coordinates } from "./geo";
-import type { Festival, Forecast, Location, Place } from "./types";
+import type { EventSearch, Forecast, Location, PlaceSearch } from "./types";
 
 async function getJSON<T>(url: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(url, { signal });
@@ -35,22 +35,12 @@ export async function fetchPlaces(
   centre: Coordinates,
   radiusKm: number,
   signal?: AbortSignal,
-): Promise<Place[]> {
+): Promise<PlaceSearch> {
   const params = new URLSearchParams({
     ...near(centre),
     radius: String(radiusKm),
   });
-  const { places } = await getJSON<{ places: Place[] }>(
-    `/api/places?${params}`,
-    signal,
-  );
-  return places;
-}
-
-export interface FestivalSearch {
-  events: Festival[];
-  /** Sources that could not be reached. */
-  warnings: string[];
+  return getJSON<PlaceSearch>(`/api/places?${params}`, signal);
 }
 
 /** Never rejects: a plan is still useful without festivals, as long as the traveller is told. */
@@ -58,9 +48,9 @@ export async function fetchFestivals(
   { country, ...centre }: Location,
   start: string,
   end: string,
-): Promise<FestivalSearch> {
+): Promise<EventSearch> {
   const params = new URLSearchParams({ ...near(centre), country, start, end });
-  return getJSON<FestivalSearch>(`/api/events?${params}`).catch(() => ({
+  return getJSON<EventSearch>(`/api/events?${params}`).catch(() => ({
     events: [],
     warnings: ["Festivals could not be checked."],
   }));

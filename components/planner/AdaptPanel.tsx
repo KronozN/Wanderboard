@@ -8,13 +8,15 @@ interface Props {
 }
 
 export default function AdaptPanel({ trip, adaptation }: Props) {
-  const { affected, proposal, busy, error, check, apply, dismiss } = adaptation;
+  const { affected, proposal, warnings, busy, error, check, apply, dismiss } =
+    adaptation;
   if (proposal)
     return (
       <ProposalReview
         key={proposal.createdAt}
         trip={trip}
         proposal={proposal}
+        warnings={warnings}
         error={error}
         onApply={apply}
         onReject={dismiss}

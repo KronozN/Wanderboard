@@ -3,6 +3,15 @@ export interface Coordinates {
   lng: number;
 }
 
+/** False for missing, non-numeric or out-of-range values, which providers do sometimes send. */
+export const isCoordinates = (
+  value: Partial<Coordinates>,
+): value is Coordinates =>
+  Number.isFinite(value.lat) &&
+  Number.isFinite(value.lng) &&
+  Math.abs(value.lat!) <= 90 &&
+  Math.abs(value.lng!) <= 180;
+
 const EARTH_DIAMETER_KM = 12742;
 const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
 

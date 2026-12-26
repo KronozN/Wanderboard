@@ -1,0 +1,41 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t wanderboard .
+      - name: Start the image and check that it answers
+        run: |
+          docker run -d --name app -p 3000:3000 wanderboard
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null http://localhost:3000/plan
+          status=$(curl --silent -o /dev/null -w '%{http_code}' http://localhost:3000/api/weather)
+          test "$status" = 400
+      - if: failure()
+        run: docker logs app

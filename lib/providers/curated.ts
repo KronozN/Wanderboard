@@ -13,12 +13,13 @@ type CuratedFestival = Festival & { country: string };
 export const curated: EventsProvider = {
   name: "curated",
   async between({ country, ...centre }) {
-    return (data as CuratedFestival[])
+    const events = (data as CuratedFestival[])
       .filter(
         (festival) =>
           festival.country.toLowerCase() === country.toLowerCase() &&
           (!festival.at || distanceKm(centre, festival.at) <= LOCAL_RADIUS_KM),
       )
       .map((festival) => ({ ...festival, source: "Wanderboard's own list" }));
+    return { events, warnings: [] };
   },
 };

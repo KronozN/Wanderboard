@@ -1,14 +1,12 @@
-import { NextRequest, NextResponse } from "next/server";
-import { coordinateParams, errorResponse, numberParam } from "@/lib/http";
+import { NextResponse } from "next/server";
+import { apiRoute, coordinateParams, numberParam } from "@/lib/http";
 import { placesProvider } from "@/lib/providers";
 
-export async function GET(req: NextRequest) {
-  try {
-    const centre = coordinateParams(req);
-    const radiusKm = numberParam(req, "radius", 1, 50);
-    const places = await placesProvider.nearby(centre, radiusKm);
-    return NextResponse.json({ places });
-  } catch (error) {
-    return errorResponse(error);
-  }
-}
+/** Each request is several billed searches. */
+const LIMIT = { perClient: 20, total: 100 };
+
+export const GET = apiRoute(LIMIT, async (req) => {
+  const centre = coordinateParams(req);
+  const radiusKm = numberParam(req, "radius", 1, 50);
+  return NextResponse.json(await placesProvider.nearby(centre, radiusKm));
+});

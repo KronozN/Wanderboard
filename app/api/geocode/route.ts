@@ -1,17 +1,15 @@
-import { NextRequest, NextResponse } from "next/server";
-import { errorResponse } from "@/lib/http";
+import { NextResponse } from "next/server";
+import { apiRoute } from "@/lib/http";
 import { geocode } from "@/lib/providers/photon";
 
 const MIN_QUERY_LENGTH = 2;
 const MAX_QUERY_LENGTH = 80;
+const LIMIT = { perClient: 60, total: 300 };
 
-export async function GET(req: NextRequest) {
+export const GET = apiRoute(LIMIT, async (req) => {
   const query = req.nextUrl.searchParams.get("q")?.trim() ?? "";
-  if (query.length < MIN_QUERY_LENGTH || query.length > MAX_QUERY_LENGTH)
-    return NextResponse.json({ results: [] });
-  try {
-    return NextResponse.json({ results: await geocode(query) });
-  } catch (error) {
-    return errorResponse(error);
-  }
-}
+  const isSearchable =
+    query.length >= MIN_QUERY_LENGTH && query.length <= MAX_QUERY_LENGTH;
+  const results = isSearchable ? await geocode(query) : [];
+  return NextResponse.json({ results });
+});
