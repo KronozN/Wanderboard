@@ -3,7 +3,7 @@ import { dayCost } from "@/lib/cost";
 import { dayColor } from "@/lib/dayColor";
 import { dayIssues } from "@/lib/engine/schedule";
 import { dateLabel } from "@/lib/engine/time";
-import type { Place, Trip } from "@/lib/types";
+import type { Place, PlaceSearch, Trip } from "@/lib/types";
 import ActivityPicker from "./ActivityPicker";
 import FestivalNote from "./FestivalNote";
 import StopCard from "./StopCard";
@@ -14,7 +14,7 @@ interface Props {
   editor: TripEditor;
   adding: boolean;
   onAddingChange: (adding: boolean) => void;
-  loadPlaces: () => Promise<Place[]>;
+  loadPlaces: () => Promise<PlaceSearch>;
 }
 
 export default function DayPlan({

@@ -98,7 +98,7 @@ describe("planning automatically", () => {
 
 describe("curated festivals", () => {
   const names = async (country: string, lat: number, lng: number) =>
-    (await curated.between({ country, lat, lng }, "", "")).map(
+    (await curated.between({ country, lat, lng }, "", "")).events.map(
       (festival) => festival.name,
     );
   it("lists local festivals only near where they are held", async () => {

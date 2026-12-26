@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import PlacesCredit from "@/components/PlacesCredit";
 import Postcard from "@/components/Postcard";
 import { useStore, type SavedPlace } from "@/lib/store";
 
@@ -36,6 +37,7 @@ export default function Saved() {
           </div>
         </section>
       ))}
+      {groups.length > 0 && <PlacesCredit />}
     </>
   );
 }

@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { errorMessage, fetchPlaces, isAbortError } from "@/lib/client";
-import type { Location, Place } from "@/lib/types";
+import type { Location, PlaceSearch } from "@/lib/types";
 
 const DEBOUNCE_MS = 400; // the radius slider fires many changes
-const NO_PLACES: Place[] = [];
+const NOTHING_FOUND: PlaceSearch = { places: [], warnings: [] };
 
 /** Loads the places around a location. Results for a previous location are never returned. */
 export function usePlaces(location: Location | null, radius: number) {
-  const [result, setResult] = useState({ location, places: NO_PLACES });
+  const [result, setResult] = useState({ location, search: NOTHING_FOUND });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -18,12 +18,12 @@ export function usePlaces(location: Location | null, radius: number) {
       setLoading(true);
       setError("");
       try {
-        const places = await fetchPlaces(location, radius, controller.signal);
-        setResult({ location, places });
+        const search = await fetchPlaces(location, radius, controller.signal);
+        setResult({ location, search });
       } catch (e) {
         if (isAbortError(e)) return;
         setError(errorMessage(e));
-        setResult({ location, places: NO_PLACES });
+        setResult({ location, search: NOTHING_FOUND });
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -35,6 +35,7 @@ export function usePlaces(location: Location | null, radius: number) {
     };
   }, [location, radius]);
 
-  const places = result.location === location ? result.places : NO_PLACES;
-  return { places, loading, error };
+  const { places, warnings } =
+    result.location === location ? result.search : NOTHING_FOUND;
+  return { places, warnings, loading, error };
 }

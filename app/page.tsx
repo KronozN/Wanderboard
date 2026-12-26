@@ -5,6 +5,7 @@ import DestinationSearch from "@/components/discover/DestinationSearch";
 import FilterBar from "@/components/discover/FilterBar";
 import PlaceGrid from "@/components/discover/PlaceGrid";
 import PlanForm from "@/components/discover/PlanForm";
+import UnpricedNotice from "@/components/discover/UnpricedNotice";
 import { useCompare } from "@/hooks/useCompare";
 import { useDestinationSearch } from "@/hooks/useDestinationSearch";
 import { usePlaces } from "@/hooks/usePlaces";
@@ -16,6 +17,7 @@ import {
 import { addDays, localToday } from "@/lib/engine/time";
 import { parseQuery } from "@/lib/parseQuery";
 import {
+  countUnpriced,
   DEFAULT_FILTERS,
   filterPlaces,
   type Filters,
@@ -35,14 +37,15 @@ export default function Discover() {
 
   const parsed = useMemo(() => parseQuery(query), [query]);
   const search = useDestinationSearch(parsed.place, !location);
-  const { places, loading, error: placesError } = usePlaces(location, radius);
+  const nearby = usePlaces(location, radius);
+  const { places, loading } = nearby;
   const compare = useCompare(places);
   const results = useMemo(
     () => (location ? filterPlaces(places, filters, location) : []),
     [places, filters, location],
   );
   const savedIds = new Set(store?.saved.map((item) => item.place.id));
-  const error = location ? placesError : search.error;
+  const error = location ? nearby.error : search.error;
 
   const updateFilters = (patch: Partial<Filters>) =>
     setFilters((current) => ({ ...current, ...patch }));
@@ -87,6 +90,19 @@ export default function Discover() {
             onChange={updateFilters}
             onRadiusChange={setRadius}
           />
+          {!loading &&
+            nearby.warnings.map((warning) => (
+              <p key={warning} className="banner" role="status">
+                {warning}
+              </p>
+            ))}
+          {!loading && (
+            <UnpricedNotice
+              count={countUnpriced(places, filters, location)}
+              included={filters.includeUnpriced}
+              onChange={(includeUnpriced) => updateFilters({ includeUnpriced })}
+            />
+          )}
           {loading ? (
             <LoadingGrid />
           ) : (
@@ -104,6 +120,7 @@ export default function Discover() {
               location={location}
               radius={radius}
               places={places}
+              placeWarnings={nearby.warnings}
               filters={filters}
               savedIds={savedIds}
               plan={plan}
@@ -118,8 +135,8 @@ export default function Discover() {
             />
           )}
           <p className="muted">
-            Places, ratings and photos from Google. Costs and visit times are
-            our estimates.
+            Places, ratings and photos from Google Maps. Costs and visit times
+            are our estimates.
           </p>
         </>
       )}

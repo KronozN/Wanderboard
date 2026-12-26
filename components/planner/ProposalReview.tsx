@@ -29,6 +29,7 @@ const defaultPicks = (changes: Change[]): Picks =>
 interface Props {
   trip: Trip;
   proposal: Proposal;
+  warnings: string[];
   error: string;
   onApply: (picks: Picks) => void;
   onReject: () => void;
@@ -37,6 +38,7 @@ interface Props {
 export default function ProposalReview({
   trip,
   proposal,
+  warnings,
   error,
   onApply,
   onReject,
@@ -68,6 +70,11 @@ export default function ProposalReview({
             Day {dayIndex + 1}, {entry.place.name}.
           </b>{" "}
           {reason} {note}
+        </p>
+      ))}
+      {warnings.map((warning) => (
+        <p key={warning} role="status">
+          {warning}
         </p>
       ))}
       {isStale && (

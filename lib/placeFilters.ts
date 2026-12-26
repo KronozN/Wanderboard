@@ -45,6 +45,8 @@ export interface Filters {
   vibes: Vibe[];
   wheelchair: boolean;
   maxPrice: number;
+  /** Whether a price limit lets through places with no published price. */
+  includeUnpriced: boolean;
   sort: Sort;
 }
 
@@ -52,17 +54,34 @@ export const DEFAULT_FILTERS: Filters = {
   vibes: [],
   wheelchair: false,
   maxPrice: ANY_PRICE,
+  includeUnpriced: false,
   sort: "high",
 };
 
 export function filterPlaces(
   places: Place[],
-  { vibes, wheelchair, maxPrice, sort }: Filters,
+  { vibes, wheelchair, maxPrice, includeUnpriced, sort }: Filters,
   centre: Coordinates,
 ): Place[] {
+  const isAffordable = ({ priceLevel }: Place) =>
+    maxPrice === ANY_PRICE ||
+    (priceLevel === undefined ? includeUnpriced : priceLevel <= maxPrice);
   const matches = (place: Place) =>
     (!vibes.length || vibes.includes(place.vibe)) &&
     (!wheelchair || place.wheelchair === true) &&
-    (maxPrice === ANY_PRICE || (place.priceLevel ?? 0) <= maxPrice);
+    isAffordable(place);
   return places.filter(matches).sort(SORTS[sort].comparator(centre));
+}
+
+/** How many places the price limit concerns that have no published price, whether or not they are shown. */
+export function countUnpriced(
+  places: Place[],
+  filters: Filters,
+  centre: Coordinates,
+): number {
+  if (filters.maxPrice === ANY_PRICE) return 0;
+  const withUnpriced = { ...filters, includeUnpriced: true };
+  return filterPlaces(places, withUnpriced, centre).filter(
+    (place) => place.priceLevel === undefined,
+  ).length;
 }

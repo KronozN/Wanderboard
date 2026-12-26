@@ -1,6 +1,8 @@
+import { isCoordinates } from "../geo";
 import type { Location } from "../types";
-import { ProviderError } from "./types";
+import { requestJson } from "./request";
 
+const PUBLIC_SERVER = "https://photon.komoot.io";
 const CACHE_SECONDS = 24 * 60 * 60;
 
 interface PhotonFeature {
@@ -11,33 +13,36 @@ interface PhotonFeature {
     state?: string;
     country?: string;
   };
-  geometry: { coordinates: [lng: number, lat: number] };
+  geometry?: { coordinates?: [lng: number, lat: number] };
 }
 
-function toLocation(
+/** Empty when the result has no usable position. */
+function toLocations(
   { properties = {}, geometry }: PhotonFeature,
   index: number,
-): Location {
+): Location[] {
   const { osm_type, osm_id, name, state, country } = properties;
-  const [lng, lat] = geometry.coordinates;
-  return {
-    id: `${osm_type ?? "x"}${osm_id ?? index}`,
-    label: [...new Set([name, state, country].filter(Boolean))].join(", "),
-    lat,
-    lng,
-    country: country ?? "",
-  };
+  const [lng, lat] = geometry?.coordinates ?? [];
+  const position = { lat, lng };
+  if (!isCoordinates(position)) return [];
+  return [
+    {
+      id: `${osm_type ?? "x"}${osm_id ?? index}`,
+      label: [...new Set([name, state, country].filter(Boolean))].join(", "),
+      ...position,
+      country: country ?? "",
+    },
+  ];
 }
 
-// Photon (OpenStreetMap) geocoder. The public instance is fair-use only; self-host or switch to Mapbox/Google for heavy traffic.
+// Photon (OpenStreetMap) geocoder. The public server is for occasional use: set PHOTON_URL to your own for real traffic.
 export async function geocode(query: string): Promise<Location[]> {
+  const server = process.env.PHOTON_URL || PUBLIC_SERVER;
   const params = new URLSearchParams({ q: query, limit: "6", lang: "en" });
-  const response = await fetch(`https://photon.komoot.io/api/?${params}`, {
-    next: { revalidate: CACHE_SECONDS },
-  });
-  if (!response.ok)
-    throw new ProviderError(`Search service returned ${response.status}`);
-  const { features = [] }: { features?: PhotonFeature[] } =
-    await response.json();
-  return features.map(toLocation);
+  const { body } = await requestJson<{ features?: PhotonFeature[] }>(
+    "Destination search",
+    `${server}/api/?${params}`,
+    { next: { revalidate: CACHE_SECONDS } },
+  );
+  return (body.features ?? []).flatMap(toLocations);
 }

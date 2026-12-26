@@ -53,6 +53,16 @@ export interface Festival {
   checkedAt?: string;
 }
 
+/** Results from a source, with a warning for each part that is missing. */
+export interface PlaceSearch {
+  places: Place[];
+  warnings: string[];
+}
+export interface EventSearch {
+  events: Festival[];
+  warnings: string[];
+}
+
 export interface Entry {
   id: string;
   place: Place;
@@ -104,6 +114,9 @@ export interface HourWeather {
 }
 export interface Forecast {
   days: Record<string, HourWeather[]>;
+  /** Dates with hours that lack a rain or wind figure. Those count as dry and calm. */
+  incompleteDates?: string[];
   source: string;
+  sourceUrl?: string;
   fetchedAt: string;
 }

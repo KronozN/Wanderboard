@@ -1,5 +1,5 @@
 import { MINUTES_PER_DAY, MINUTES_PER_WEEK } from "../engine/time";
-import type { Coordinates } from "../geo";
+import { isCoordinates, type Coordinates } from "../geo";
 import {
   VIBES,
   type Exposure,
@@ -7,11 +7,11 @@ import {
   type PriceLevel,
   type Vibe,
 } from "../types";
-import { ProviderError, type PlacesProvider } from "./types";
+import { requestJson } from "./request";
+import { PublicError } from "../errors";
+import { type PlacesProvider } from "./types";
 
 const API_URL = "https://places.googleapis.com/v1";
-const SEARCH_TIMEOUT_MS = 10000;
-const PHOTO_TIMEOUT_MS = 8000;
 const MIN_REVIEWS = 50; // hides places with too few reviews for the rating to mean much
 const DEFAULT_VISIT_MINUTES = 75;
 
@@ -88,7 +88,7 @@ interface GooglePlace {
   rating?: number;
   userRatingCount?: number;
   primaryType?: string;
-  location?: { latitude: number; longitude: number };
+  location?: { latitude?: number; longitude?: number };
   editorialSummary?: { text?: string };
   priceLevel?: string;
   regularOpeningHours?: { periods?: GooglePeriod[] };
@@ -146,7 +146,9 @@ function toPlace(
   const { rating, location, primaryType, businessStatus } = result;
   const name = result.displayName?.text;
   const reviews = result.userRatingCount ?? 0;
-  if (!rating || !name || !location || reviews < MIN_REVIEWS) return null;
+  const position = { lat: location?.latitude, lng: location?.longitude };
+  if (!rating || !name || reviews < MIN_REVIEWS) return null;
+  if (!isCoordinates(position)) return null;
 
   const photo = result.photos?.[0];
   return {
@@ -159,8 +161,7 @@ function toPlace(
     priceLevel: PRICE_LEVELS[result.priceLevel ?? ""],
     blurb:
       result.editorialSummary?.text ?? (primaryType ?? "").replace(/_/g, " "),
-    lat: location.latitude,
-    lng: location.longitude,
+    ...position,
     address: result.shortFormattedAddress,
     exposure: exposureOf(primaryType),
     visitMins: visitMinutes(primaryType),
@@ -175,7 +176,7 @@ function toPlace(
 function apiKey(): string {
   const key = process.env.GOOGLE_PLACES_API_KEY;
   if (!key)
-    throw new ProviderError(
+    throw new PublicError(
       "GOOGLE_PLACES_API_KEY is not set. Enable Places API (New) in Google Cloud and add the key to .env.local.",
       503,
     );
@@ -188,36 +189,33 @@ async function searchByVibe(
   radiusKm: number,
   key: string,
 ): Promise<Place[]> {
-  const response = await fetch(`${API_URL}/places:searchNearby`, {
-    method: "POST",
-    cache: "no-store", // Google's terms limit caching of Places content
-    signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
-    headers: {
-      "Content-Type": "application/json",
-      "X-Goog-Api-Key": key,
-      "X-Goog-FieldMask": FIELD_MASK,
-    },
-    body: JSON.stringify({
-      includedTypes: TYPES_BY_VIBE[vibe],
-      maxResultCount: 20,
-      rankPreference: "POPULARITY",
-      locationRestriction: {
-        circle: {
-          center: { latitude: lat, longitude: lng },
-          radius: radiusKm * 1000,
-        },
+  const { body, fetchedAt } = await requestJson<{ places?: GooglePlace[] }>(
+    "Google Places",
+    `${API_URL}/places:searchNearby`,
+    {
+      method: "POST",
+      cache: "no-store", // Google's terms limit caching of Places content
+      headers: {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": key,
+        "X-Goog-FieldMask": FIELD_MASK,
       },
-    }),
-  });
-  if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    throw new ProviderError(
-      `Google Places: ${body?.error?.message ?? response.status}`,
-    );
-  }
-  const fetchedAt = new Date().toISOString();
-  const { places = [] }: { places?: GooglePlace[] } = await response.json();
-  return places.flatMap((result) => toPlace(result, vibe, fetchedAt) ?? []);
+      body: JSON.stringify({
+        includedTypes: TYPES_BY_VIBE[vibe],
+        maxResultCount: 20,
+        rankPreference: "POPULARITY",
+        locationRestriction: {
+          circle: {
+            center: { latitude: lat, longitude: lng },
+            radius: radiusKm * 1000,
+          },
+        },
+      }),
+    },
+  );
+  return (body.places ?? []).flatMap(
+    (result) => toPlace(result, vibe, fetchedAt) ?? [],
+  );
 }
 
 export const google: PlacesProvider = {
@@ -228,27 +226,31 @@ export const google: PlacesProvider = {
     const searches = await Promise.allSettled(
       VIBES.map((vibe) => searchByVibe(vibe, centre, radiusKm, key)),
     );
-    const places = searches.flatMap((search) =>
+    const found = searches.flatMap((search) =>
       search.status === "fulfilled" ? search.value : [],
     );
     const failed = searches.find((search) => search.status === "rejected");
     // Some results are better than none, so fail only when every search came back empty.
-    if (failed && !places.length)
-      throw failed.reason instanceof ProviderError
-        ? failed.reason
-        : new ProviderError("Google Places did not respond");
+    if (failed && !found.length) throw failed.reason;
 
+    const missing = VIBES.filter((_, i) => searches[i].status === "rejected");
     const seen = new Set<string>();
-    return places.filter(({ id }) => !seen.has(id) && seen.add(id));
+    return {
+      places: found.filter(({ id }) => !seen.has(id) && seen.add(id)),
+      warnings: missing.length
+        ? [
+            `Google didn't return ${missing.join(" or ")} places this time, so some are missing.`,
+          ]
+        : [],
+    };
   },
   async photoUrl(name) {
     const params = "maxWidthPx=640&skipHttpRedirect=true";
-    const response = await fetch(`${API_URL}/${name}/media?${params}`, {
-      headers: { "X-Goog-Api-Key": apiKey() },
-      cache: "no-store",
-      signal: AbortSignal.timeout(PHOTO_TIMEOUT_MS),
-    });
-    if (!response.ok) throw new ProviderError("Photo unavailable", 404);
-    return (await response.json()).photoUri;
+    const { body } = await requestJson<{ photoUri: string }>(
+      "Google Places",
+      `${API_URL}/${name}/media?${params}`,
+      { headers: { "X-Goog-Api-Key": apiKey() }, cache: "no-store" },
+    );
+    return body.photoUri;
   },
 };
