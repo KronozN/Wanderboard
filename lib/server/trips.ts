@@ -1,6 +1,16 @@
 import { and, count, desc, eq, lt, sql } from "drizzle-orm";
 import { PublicError } from "../errors";
-import type { StoredDay, StoredTrip } from "../storedTrip";
+import {
+  MAX_VERSIONS,
+  RESTORE_LABEL,
+  type NewTrip,
+  type SavedTrip,
+  type StoredDay,
+  type StoredTrip,
+  type TripListing,
+  type TripRestore,
+  type TripUpdate,
+} from "../storedTrip";
 import type { Database } from "./db";
 import { trip, tripVersion, user } from "./schema";
 
@@ -8,23 +18,9 @@ import { trip, tripVersion, user } from "./schema";
 // same as one that doesn't exist.
 
 const MAX_TRIPS = 200;
-/** Older versions are dropped. */
-const MAX_VERSIONS = 50;
-const RESTORE_LABEL = "Before restoring an earlier plan";
 
 type Row = typeof trip.$inferSelect;
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
-
-export interface AccountTrip extends StoredTrip {
-  id: string;
-  rev: number;
-  updatedAt: string;
-}
-export interface VersionSummary {
-  rev: number;
-  label: string;
-  at: string;
-}
 
 function toRow(stored: StoredTrip) {
   const { location, budget, planNotes, ...rest } = stored;
@@ -40,7 +36,7 @@ function toRow(stored: StoredTrip) {
   };
 }
 
-function fromRow(row: Row): AccountTrip {
+function fromRow(row: Row): TripListing {
   const { locationId, locationLabel, country, position } = row;
   return {
     id: row.id,
@@ -72,7 +68,7 @@ const notFound = () => new PublicError("Trip not found", 404);
 export async function listTrips(
   db: Database,
   userId: string,
-): Promise<AccountTrip[]> {
+): Promise<TripListing[]> {
   const rows = await db
     .select()
     .from(trip)
@@ -85,7 +81,7 @@ export async function getTrip(
   db: Database,
   userId: string,
   id: string,
-): Promise<{ trip: AccountTrip; versions: VersionSummary[] }> {
+): Promise<SavedTrip> {
   const [row] = await db.select().from(trip).where(isOwnTrip(userId, id));
   if (!row) throw notFound();
   const versions = await db
@@ -98,7 +94,7 @@ export async function getTrip(
     .where(eq(tripVersion.tripId, id))
     .orderBy(desc(tripVersion.rev));
   return {
-    trip: fromRow(row),
+    ...fromRow(row),
     versions: versions.map(({ at, ...version }) => ({
       ...version,
       at: at.toISOString(),
@@ -106,16 +102,20 @@ export async function getTrip(
   };
 }
 
-/** The browser chooses the id, so sending the same new trip twice can't make two. */
+/** The browser chooses the id, so sending the same new trip again gives back the one already saved. */
 export async function createTrip(
   db: Database,
   userId: string,
-  id: string,
-  stored: StoredTrip,
-): Promise<AccountTrip> {
+  { id, rev, trip: stored, versions }: NewTrip,
+): Promise<TripListing> {
   return db.transaction(async (tx) => {
     // Locking the user makes simultaneous requests count one after the other.
     await tx.select().from(user).where(eq(user.id, userId)).for("update");
+    const [existing] = await tx
+      .select()
+      .from(trip)
+      .where(isOwnTrip(userId, id));
+    if (existing) return fromRow(existing);
     const [{ total }] = await tx
       .select({ total: count() })
       .from(trip)
@@ -127,10 +127,18 @@ export async function createTrip(
       );
     const [row] = await tx
       .insert(trip)
-      .values({ id, userId, ...toRow(stored) })
+      .values({ id, userId, rev, ...toRow(stored) })
       .onConflictDoNothing()
       .returning();
-    if (!row) throw new PublicError("This trip is already saved", 409);
+    if (!row) throw new PublicError("This trip can't be saved here", 409);
+    if (versions.length)
+      await tx.insert(tripVersion).values(
+        versions.map(({ at, ...version }) => ({
+          ...version,
+          tripId: id,
+          createdAt: new Date(at),
+        })),
+      );
     return fromRow(row);
   });
 }
@@ -174,7 +182,7 @@ async function updateLocked(
   tx: Transaction,
   { id }: Row,
   values: Partial<ReturnType<typeof toRow>>,
-): Promise<AccountTrip> {
+): Promise<TripListing> {
   const [row] = await tx
     .update(trip)
     .set({ ...values, rev: sql`${trip.rev} + 1`, updatedAt: new Date() })
@@ -183,20 +191,12 @@ async function updateLocked(
   return fromRow(row);
 }
 
-export interface TripUpdate {
-  /** The revision the edit started from. */
-  rev: number;
-  trip: StoredTrip;
-  /** Keeps the days being replaced as an earlier version under this label. */
-  versionLabel?: string;
-}
-
 export async function updateTrip(
   db: Database,
   userId: string,
   id: string,
   { rev, trip: stored, versionLabel }: TripUpdate,
-): Promise<AccountTrip> {
+): Promise<TripListing> {
   return db.transaction(async (tx) => {
     const current = await lockTrip(tx, userId, id, rev);
     if (versionLabel) await keepVersion(tx, current, versionLabel);
@@ -209,8 +209,8 @@ export async function restoreTrip(
   db: Database,
   userId: string,
   id: string,
-  { rev, versionRev }: { rev: number; versionRev: number },
-): Promise<AccountTrip> {
+  { rev, versionRev }: TripRestore,
+): Promise<TripListing> {
   return db.transaction(async (tx) => {
     const current = await lockTrip(tx, userId, id, rev);
     const days = await versionDays(tx, id, versionRev);

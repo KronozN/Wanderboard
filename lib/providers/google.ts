@@ -1,5 +1,6 @@
 import { MINUTES_PER_DAY, MINUTES_PER_WEEK } from "../engine/time";
 import { isCoordinates, type Coordinates } from "../geo";
+import type { PlaceDetails } from "../placeDetails";
 import {
   VIBES,
   type Exposure,
@@ -7,7 +8,7 @@ import {
   type PriceLevel,
   type Vibe,
 } from "../types";
-import { requestJson } from "./request";
+import { requestJson, UpstreamError } from "./request";
 import { PublicError } from "../errors";
 import { type PlacesProvider } from "./types";
 
@@ -41,7 +42,7 @@ const PRICE_LEVELS: Record<string, PriceLevel> = {
   PRICE_LEVEL_EXPENSIVE: 3,
   PRICE_LEVEL_VERY_EXPENSIVE: 4,
 };
-const FIELD_MASK = [
+const PLACE_FIELDS = [
   "id",
   "displayName",
   "rating",
@@ -56,9 +57,8 @@ const FIELD_MASK = [
   "shortFormattedAddress",
   "businessStatus",
   "photos",
-]
-  .map((field) => `places.${field}`)
-  .join(",");
+];
+const SEARCH_FIELD_MASK = PLACE_FIELDS.map((field) => `places.${field}`).join();
 
 const OUTDOOR =
   /(^|_)(park|garden|beach|zoo|hiking_area|marina|plaza|playground|farm)$/;
@@ -137,24 +137,21 @@ function toPhoto(photo: NonNullable<GooglePlace["photos"]>[number]) {
   };
 }
 
-/** null when the place lacks the basics, or has too few reviews to trust its rating. */
-function toPlace(
+/** null when the place lacks a name or a position. */
+function toDetails(
   result: GooglePlace,
-  vibe: Vibe,
   fetchedAt: string,
-): Place | null {
-  const { rating, location, primaryType, businessStatus } = result;
+): PlaceDetails | null {
+  const { rating = 0, location, primaryType, businessStatus } = result;
   const name = result.displayName?.text;
   const reviews = result.userRatingCount ?? 0;
   const position = { lat: location?.latitude, lng: location?.longitude };
-  if (!rating || !name || reviews < MIN_REVIEWS) return null;
-  if (!isCoordinates(position)) return null;
+  if (!name || !isCoordinates(position)) return null;
 
   const photo = result.photos?.[0];
   return {
     id: result.id,
     name,
-    vibe,
     rating,
     reviews,
     ratingSource: "stars",
@@ -172,6 +169,10 @@ function toPlace(
     fetchedAt,
   };
 }
+
+/** Only places with enough reviews to trust the rating are suggested. */
+const isWellReviewed = ({ rating, reviews }: PlaceDetails) =>
+  rating > 0 && reviews >= MIN_REVIEWS;
 
 function apiKey(): string {
   const key = process.env.GOOGLE_PLACES_API_KEY;
@@ -198,7 +199,7 @@ async function searchByVibe(
       headers: {
         "Content-Type": "application/json",
         "X-Goog-Api-Key": key,
-        "X-Goog-FieldMask": FIELD_MASK,
+        "X-Goog-FieldMask": SEARCH_FIELD_MASK,
       },
       body: JSON.stringify({
         includedTypes: TYPES_BY_VIBE[vibe],
@@ -213,9 +214,33 @@ async function searchByVibe(
       }),
     },
   );
-  return (body.places ?? []).flatMap(
-    (result) => toPlace(result, vibe, fetchedAt) ?? [],
-  );
+  return (body.places ?? [])
+    .flatMap((result) => toDetails(result, fetchedAt) ?? [])
+    .filter(isWellReviewed)
+    .map((details) => ({ ...details, vibe }));
+}
+
+/** null when Google no longer has the place. */
+async function lookUp(id: string, key: string): Promise<PlaceDetails | null> {
+  try {
+    const { body, fetchedAt } = await requestJson<GooglePlace>(
+      "Google Places",
+      `${API_URL}/places/${id}`,
+      {
+        cache: "no-store",
+        headers: {
+          "X-Goog-Api-Key": key,
+          "X-Goog-FieldMask": PLACE_FIELDS.join(),
+        },
+      },
+    );
+    // Google can answer with a newer id. Trips know the place by the one they asked for.
+    return toDetails({ ...body, id }, fetchedAt);
+  } catch (error) {
+    if (error instanceof UpstreamError && error.upstreamStatus === 404)
+      return null;
+    throw error;
+  }
 }
 
 export const google: PlacesProvider = {
@@ -243,6 +268,11 @@ export const google: PlacesProvider = {
           ]
         : [],
     };
+  },
+  async details(ids) {
+    const key = apiKey();
+    const found = await Promise.all(ids.map((id) => lookUp(id, key)));
+    return found.filter((place) => place !== null);
   },
   async photoUrl(name) {
     const params = "maxWidthPx=640&skipHttpRedirect=true";

@@ -335,7 +335,13 @@ export function propose(
 }
 
 export type ApplyResult =
-  { ok: true; trip: Trip } | { ok: false; error: string };
+  | {
+      ok: true;
+      trip: Trip;
+      /** Names the earlier version to keep when this is saved. */
+      versionLabel: string;
+    }
+  | { ok: false; error: string };
 const refuse = (error: string): ApplyResult => ({ ok: false, error });
 
 /** Describes the first problem the new days would introduce, if any. */
@@ -395,24 +401,6 @@ export function applyProposal(
     return refuse("That combination goes over your budget.");
 
   const count = accepted.length;
-  const label = `Before ${count} accepted ${count === 1 ? "change" : "changes"}`;
-  return { ok: true, trip: withVersion(trip, days, label) };
-}
-
-/** Replaces the trip's days, keeping the current ones in its history. */
-function withVersion(trip: Trip, days: TripDay[], label: string): Trip {
-  const version = {
-    rev: trip.rev,
-    at: new Date().toISOString(),
-    label,
-    days: trip.days,
-  };
-  return { ...trip, days, history: [...trip.history, version] };
-}
-
-export function restoreVersion(trip: Trip, index: number): Trip {
-  const version = trip.history[index];
-  return version
-    ? withVersion(trip, version.days, "Before restoring an earlier plan")
-    : trip;
+  const versionLabel = `Before ${count} accepted ${count === 1 ? "change" : "changes"}`;
+  return { ok: true, trip: { ...trip, days }, versionLabel };
 }

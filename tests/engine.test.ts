@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  applyProposal,
-  findAffected,
-  propose,
-  restoreVersion,
-} from "@/lib/engine/adapt";
+import { applyProposal, findAffected, propose } from "@/lib/engine/adapt";
 import { buildDays, festivalOn } from "@/lib/engine/build";
 import { dayIssues, newEntry, reflow } from "@/lib/engine/schedule";
 import { isOpen, lastDayOf, nextOpening, tripLength } from "@/lib/engine/time";
@@ -54,7 +49,7 @@ const trip = (ps: Place[], x: Partial<Trip> = {}): Trip => ({
   travellers: 1,
   rev: 3,
   updatedAt: "",
-  history: [],
+  versions: [],
   days: [
     { date: DATE, festivals: [], entries: reflow(ps.map(newEntry), DATE) },
   ],
@@ -143,7 +138,6 @@ describe("scheduling", () => {
       pace: "balanced",
       vibes: [],
       wheelchair: true,
-      festivals: [],
     });
     const ids = days.flatMap((d) => d.entries.map((e) => e.place.id));
     expect(ids).toHaveLength(12);
@@ -164,7 +158,6 @@ describe("scheduling", () => {
       pace: "relaxed",
       vibes: [],
       wheelchair: false,
-      festivals: [],
     });
     expect(days[1].entries.map((e) => e.place.id)).toContain("tue");
   });
@@ -227,7 +220,7 @@ describe("adaptation", () => {
       expect(out.unresolved).toHaveLength(1);
     }
   });
-  it("proposing leaves the trip untouched; accepting keeps the old version", () => {
+  it("proposing leaves the trip untouched; accepting names the version to keep", () => {
     const t = trip([park, place("museum")]),
       before = structuredClone(t);
     const pr = run(t, [place("gallery")]);
@@ -238,10 +231,8 @@ describe("adaptation", () => {
       "gallery",
       "museum",
     ]);
-    expect(r.trip.history[0].days).toEqual(before.days);
-    const back = restoreVersion(r.trip, 0);
-    expect(back.days).toEqual(before.days);
-    expect(back.history).toHaveLength(2);
+    expect(r.versionLabel).toBe("Before 1 accepted change");
+    expect(t).toEqual(before);
   });
   it("refuses stale proposals, unknown picks and empty approvals", () => {
     const t = trip([park]),

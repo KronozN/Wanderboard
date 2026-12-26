@@ -6,6 +6,7 @@ import FilterBar from "@/components/discover/FilterBar";
 import PlaceGrid from "@/components/discover/PlaceGrid";
 import PlanForm from "@/components/discover/PlanForm";
 import UnpricedNotice from "@/components/discover/UnpricedNotice";
+import { useLibrary } from "@/components/LibraryProvider";
 import { useCompare } from "@/hooks/useCompare";
 import { useDestinationSearch } from "@/hooks/useDestinationSearch";
 import { usePlaces } from "@/hooks/usePlaces";
@@ -22,13 +23,12 @@ import {
   filterPlaces,
   type Filters,
 } from "@/lib/placeFilters";
-import { useStore } from "@/lib/store";
 import type { Location } from "@/lib/types";
 
 const DEFAULT_RADIUS_KM = 15;
 
 export default function Discover() {
-  const store = useStore();
+  const { library } = useLibrary();
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState<Location | null>(null);
   const [radius, setRadius] = useState(DEFAULT_RADIUS_KM);
@@ -44,7 +44,7 @@ export default function Discover() {
     () => (location ? filterPlaces(places, filters, location) : []),
     [places, filters, location],
   );
-  const savedIds = new Set(store?.saved.map((item) => item.place.id));
+  const savedIds = new Set(library?.saved.map(({ placeId }) => placeId));
   const error = location ? nearby.error : search.error;
 
   const updateFilters = (patch: Partial<Filters>) =>

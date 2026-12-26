@@ -2,7 +2,7 @@ import type { Style } from "./cost";
 import { buildDays } from "./engine/build";
 import { plural, shortPlaceName } from "./format";
 import type { ParsedQuery } from "./parseQuery";
-import type { Festival, Location, Pace, Place, Trip, Vibe } from "./types";
+import type { Location, Pace, Place, Trip, Vibe } from "./types";
 
 export interface PlanOptions {
   start: string;
@@ -51,7 +51,6 @@ export interface TripRequest {
   wheelchair: boolean;
   savedIds: Set<string>;
   plan: PlanOptions;
-  festivals: Festival[];
   planNotes: string[];
 }
 
@@ -66,7 +65,6 @@ export function createTrip(request: TripRequest): Trip | null {
     vibes,
     wheelchair,
     mustSee: request.savedIds,
-    festivals: request.festivals,
   });
   if (!plannedDays.some((day) => day.entries.length)) return null;
 
@@ -85,6 +83,6 @@ export function createTrip(request: TripRequest): Trip | null {
     days: plannedDays,
     rev: 1,
     updatedAt: new Date().toISOString(),
-    history: [],
+    versions: [],
   };
 }

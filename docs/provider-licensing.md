@@ -4,7 +4,7 @@ Read from each provider's own pages on 27 December 2026. This is a working summa
 
 | Provider | Can we launch commercially as we are? | What is needed |
 |---|---|---|
-| Google Places | **No** | Stop keeping place details in saved trips |
+| Google Places | Yes, as far as storage goes | Set a billing quota |
 | Open-Meteo | **No** | Buy a plan and set `OPEN_METEO_API_KEY` |
 | Photon | Not at real traffic | Run our own server and set `PHOTON_URL` |
 | Ticketmaster | **Unclear** | Written permission, or leave the key unset |
@@ -13,7 +13,7 @@ Read from each provider's own pages on 27 December 2026. This is a working summa
 [Policies](https://developers.google.com/maps/documentation/places/web-service/policies), [service terms](https://cloud.google.com/maps-platform/terms/maps-service-terms)
 
 - Place IDs can be kept indefinitely, and coordinates for up to 30 days. Names, addresses, ratings, hours and photos can't be stored.
-- **Open problem:** trips, their earlier versions and saved places keep all of these in the browser. The fix is to store only the place ID with the traveller's own data (times, notes, bookings), and fetch details when a trip is opened. That changes the storage format and adds billed requests, so it belongs with the database design in stage 2.
+- Trips, their earlier versions and saved places keep only place IDs with the traveller's own data (times, notes, bookings). Details are fetched when a trip is opened and kept in memory for up to an hour. Trips saved by earlier releases are converted the next time the app is opened.
 - Results can be shown without a map, but not with another company's map. The route sketch is not a map.
 - "Google Maps" must be credited wherever details appear, and photo authors must be named. Both are done. Google prefers its logo where there is room.
 
@@ -35,6 +35,6 @@ Read from each provider's own pages on 27 December 2026. This is a working summa
 [Terms of use](https://developer.ticketmaster.com/support/terms-of-use/)
 
 - The terms forbid deriving revenue from the API. We found no exception, so ask Ticketmaster before using it in a paid or ad-supported product.
-- Event details may be stored only for a reasonable period, and must be removed within 24 hours if the owner asks. Saved trips keep them for good, which has the same fix as Google.
+- Event details may be stored only for a reasonable period, and must be removed within 24 hours if the owner asks. Trips don't store them: they are looked up when a trip is opened.
 - A privacy policy that explains data collection is required. We don't have one yet.
 - The default allowance is 5,000 requests a day and 5 a second.

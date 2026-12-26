@@ -3,7 +3,7 @@ import { jsonBody } from "@/lib/http";
 import { accountRoute, pathId } from "@/lib/server/accountRoute";
 import { getDb } from "@/lib/server/db";
 import { savePlace, unsavePlace } from "@/lib/server/savedPlaces";
-import { placeIdSchema } from "@/lib/storedTrip";
+import { placeIdSchema } from "@/lib/server/tripSchema";
 import { VIBES } from "@/lib/types";
 
 interface Params {

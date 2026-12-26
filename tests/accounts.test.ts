@@ -5,6 +5,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { NextRequest } from "next/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { GET as getAccount } from "@/app/api/account/route";
 import * as authRoute from "@/app/api/auth/[...all]/route";
 import * as savedRoute from "@/app/api/saved/route";
 import * as savedPlaceRoute from "@/app/api/saved/[placeId]/route";
@@ -62,7 +63,7 @@ const TRIP: Trip = {
   ],
   rev: 1,
   updatedAt: "",
-  history: [],
+  versions: [],
 };
 const stored = toStoredTrip(TRIP);
 const named = (name: string) => ({ ...stored, name });
@@ -88,9 +89,18 @@ const NO_PARAMS = withParams({});
 
 const list = (cookie?: string) =>
   tripsRoute.GET(request("/api/trips", { cookie }), NO_PARAMS);
-const create = (cookie: string, id: string, trip: unknown = stored) =>
+const create = (
+  cookie: string,
+  id: string,
+  trip: unknown = stored,
+  { rev = 1, versions = [] }: { rev?: number; versions?: unknown[] } = {},
+) =>
   tripsRoute.POST(
-    request("/api/trips", { method: "POST", body: { id, trip }, cookie }),
+    request("/api/trips", {
+      method: "POST",
+      body: { id, rev, trip, versions },
+      cookie,
+    }),
     NO_PARAMS,
   );
 const read = (cookie: string, id: string) =>
@@ -160,6 +170,19 @@ beforeEach(async () => {
 });
 
 describe("signing in", () => {
+  it("says who is signed in, and what is offered", async () => {
+    vi.stubEnv("DATABASE_URL", "");
+    const account = async (cookie?: string) =>
+      (await getAccount(request("/api/account", { cookie }))).json();
+    expect(await account(ana)).toMatchObject({ available: false, user: null });
+    vi.stubEnv("DATABASE_URL", "postgres://test");
+    expect(await account(ana)).toEqual({
+      available: true,
+      google: false,
+      user: { email: "ana@example.test" },
+    });
+    expect((await account()).user).toBeNull();
+  });
   it("refuses account data without a session", async () => {
     expect((await list()).status).toBe(401);
     expect((await list("better-auth.session_token=made-up")).status).toBe(401);
@@ -184,7 +207,7 @@ describe("account trips", () => {
   it("returns what was saved, and keeps it private from caches", async () => {
     const response = await read(ana, id);
     expect(response.headers.get("cache-control")).toContain("no-store");
-    const { trip, versions } = await response.json();
+    const { versions, ...trip } = await response.json();
     expect(trip).toMatchObject({ ...stored, id, rev: 1 });
     expect(versions).toEqual([]);
   });
@@ -215,7 +238,7 @@ describe("account trips", () => {
     ];
     for (const response of await Promise.all(attempts))
       expect(response.status).toBe(404);
-    expect((await (await read(ana, id)).json()).trip.name).toBe(stored.name);
+    expect((await (await read(ana, id)).json()).name).toBe(stored.name);
   });
   it("lets only one of two edits from the same revision win", async () => {
     const statuses = (
@@ -225,11 +248,11 @@ describe("account trips", () => {
       ])
     ).map(({ status }) => status);
     expect(statuses.sort()).toEqual([200, 409]);
-    expect((await (await read(ana, id)).json()).trip.rev).toBe(2);
+    expect((await (await read(ana, id)).json()).rev).toBe(2);
   });
   it("can clear a budget", async () => {
     await update(ana, id, { rev: 1, trip: { ...stored, budget: undefined } });
-    const { trip } = await (await read(ana, id)).json();
+    const trip = await (await read(ana, id)).json();
     expect(trip.budget).toBeUndefined();
   });
   it("keeps the replaced days, and can restore them", async () => {
@@ -241,7 +264,7 @@ describe("account trips", () => {
     expect((await restore(ana, id, { rev: 2, versionRev: 1 })).status).toBe(
       200,
     );
-    const { trip, versions } = await (await read(ana, id)).json();
+    const { versions, ...trip } = await (await read(ana, id)).json();
     expect(trip).toMatchObject({ rev: 3, days: stored.days });
     expect(versions).toMatchObject([
       { rev: 2, label: "Before restoring an earlier plan" },
@@ -252,7 +275,7 @@ describe("account trips", () => {
     expect((await restore(ana, id, { rev: 1, versionRev: 9 })).status).toBe(
       404,
     );
-    const { trip, versions } = await (await read(ana, id)).json();
+    const { versions, ...trip } = await (await read(ana, id)).json();
     expect([trip.rev, versions]).toEqual([1, []]);
   });
   it("keeps the 50 latest versions", async () => {
@@ -271,8 +294,44 @@ describe("account trips", () => {
     );
     expect(rows).toEqual([]);
   });
-  it("won't create the same trip twice", async () => {
-    expect((await create(ana, id)).status).toBe(409);
+  it("treats a repeated create as done, and changes nothing", async () => {
+    expect((await create(ana, id, named("Again"))).status).toBe(200);
+    expect((await (await read(ana, id)).json()).name).toBe(stored.name);
+    expect(await (await list(ana)).json()).toSatisfy(
+      (trips: { id: string }[]) =>
+        trips.filter((trip) => trip.id === id).length === 1,
+    );
+  });
+  it("won't create a trip under somebody else's id", async () => {
+    expect((await create(ben, id)).status).toBe(409);
+    expect((await read(ben, id)).status).toBe(404);
+  });
+  it("brings a trip's earlier versions along, and can restore them", async () => {
+    const moved = crypto.randomUUID();
+    const versions = [
+      {
+        rev: 2,
+        label: "Old",
+        at: "2027-01-01T00:00:00.000Z",
+        days: stored.days,
+      },
+    ];
+    await create(ana, moved, withoutStops, { rev: 5, versions });
+    await restore(ana, moved, { rev: 5, versionRev: 2 });
+    expect(await (await read(ana, moved)).json()).toMatchObject({
+      rev: 6,
+      days: stored.days,
+      versions: [{ rev: 5 }, { rev: 2, label: "Old", at: versions[0].at }],
+    });
+  });
+  it("refuses versions newer than the trip", async () => {
+    const versions = [
+      { rev: 9, label: "?", at: "2027-01-01T00:00:00.000Z", days: stored.days },
+    ];
+    const response = await create(ana, crypto.randomUUID(), stored, {
+      versions,
+    });
+    expect(response.status).toBe(400);
   });
   it.each([
     ["an impossible date", { days: [{ date: "2027-02-31", entries: [] }] }],
@@ -290,7 +349,12 @@ describe("account trips", () => {
     const form = new NextRequest(`${ORIGIN}/api/trips`, {
       method: "POST",
       headers: { cookie: ana, "content-type": "text/plain" },
-      body: JSON.stringify({ id: crypto.randomUUID(), trip: stored }),
+      body: JSON.stringify({
+        id: crypto.randomUUID(),
+        rev: 1,
+        trip: stored,
+        versions: [],
+      }),
     });
     expect((await tripsRoute.POST(form, NO_PARAMS)).status).toBe(415);
   });

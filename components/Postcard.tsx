@@ -1,10 +1,10 @@
 "use client";
 import { useState } from "react";
+import { useLibrary } from "@/components/LibraryProvider";
 import { styledCost, type Style } from "@/lib/cost";
 import { PLACE_DRAG, startDrag } from "@/lib/drag";
 import { duration } from "@/lib/engine/time";
 import { formatNumber } from "@/lib/format";
-import { toggleSaved } from "@/lib/store";
 import type { Place, Vibe } from "@/lib/types";
 
 const VIBE_EMOJI: Record<Vibe, string> = {
@@ -38,6 +38,7 @@ export default function Postcard({
   saved,
   compare,
 }: Props) {
+  const { toggleSaved } = useLibrary();
   const [photoFailed, setPhotoFailed] = useState(false);
   const photo = photoFailed ? undefined : place.photo;
   const selected = !!compare?.selected;
@@ -60,13 +61,15 @@ export default function Postcard({
             onError={() => setPhotoFailed(true)}
           />
         )}
-        <div
-          className="stamp"
-          aria-label={`Rated ${rating} out of 5 on Google`}
-        >
-          {rating}
-          <small>Google</small>
-        </div>
+        {place.rating > 0 && (
+          <div
+            className="stamp"
+            aria-label={`Rated ${rating} out of 5 on Google`}
+          >
+            {rating}
+            <small>Google</small>
+          </div>
+        )}
       </div>
       <div className="body">
         <h3>{place.name}</h3>

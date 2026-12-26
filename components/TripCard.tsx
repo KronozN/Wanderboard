@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { useState } from "react";
-import { groupCost } from "@/lib/cost";
+import { useLibrary } from "@/components/LibraryProvider";
 import { dayColor } from "@/lib/dayColor";
 import { dateLabel } from "@/lib/engine/time";
-import { formatNumber, plural } from "@/lib/format";
+import { plural } from "@/lib/format";
 import { sumBy } from "@/lib/list";
-import { deleteTrip } from "@/lib/store";
-import type { Trip } from "@/lib/types";
+import type { TripListing } from "@/lib/storedTrip";
 
-export default function TripCard({ trip }: { trip: Trip }) {
+export default function TripCard({ trip }: { trip: TripListing }) {
+  const { deleteTrip } = useLibrary();
   const [confirming, setConfirming] = useState(false);
   const { id, name, days, travellers } = trip;
   const stops = sumBy(days, (day) => day.entries.length);
@@ -26,8 +26,7 @@ export default function TripCard({ trip }: { trip: Trip }) {
         {dateLabel(days[0].date)} to {dateLabel(days.at(-1)!.date)}
       </p>
       <p className="muted">
-        {plural(stops, "stop")}, about US${formatNumber(groupCost(trip))} for{" "}
-        {plural(travellers, "person", "people")}
+        {plural(stops, "stop")} for {plural(travellers, "person", "people")}
       </p>
       {confirming ? (
         <p className="row">

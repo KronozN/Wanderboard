@@ -1,20 +1,14 @@
 import { and, desc, eq } from "drizzle-orm";
-import type { Vibe } from "../types";
+import type { SavedPlace } from "../storedTrip";
 import type { Database } from "./db";
 import { savedPlace } from "./schema";
 
 const MAX_LISTED = 500;
 
-export interface AccountPlace {
-  placeId: string;
-  vibe: Vibe;
-  where: string;
-}
-
 export const listSavedPlaces = (
   db: Database,
   userId: string,
-): Promise<AccountPlace[]> =>
+): Promise<SavedPlace[]> =>
   db
     .select({
       placeId: savedPlace.placeId,
@@ -29,7 +23,7 @@ export const listSavedPlaces = (
 export async function savePlace(
   db: Database,
   userId: string,
-  { placeId, vibe, where }: AccountPlace,
+  { placeId, vibe, where }: SavedPlace,
 ): Promise<void> {
   await db
     .insert(savedPlace)

@@ -80,11 +80,12 @@ export interface TripDay {
   entries: Entry[];
   festivals: Festival[];
 }
-export interface Version {
+/** A trip's days as they were before an accepted change or a restore. The days themselves stay in storage. */
+export interface VersionSummary {
+  /** The trip's revision when it had those days. */
   rev: number;
   at: string;
   label: string;
-  days: TripDay[];
 }
 export interface Trip {
   id: string;
@@ -102,7 +103,7 @@ export interface Trip {
   days: TripDay[];
   rev: number; // bumped on every save; used for optimistic concurrency
   updatedAt: string;
-  history: Version[]; // snapshots taken before each accepted adaptation or restore
+  versions: VersionSummary[]; // newest first
 }
 
 export interface HourWeather {

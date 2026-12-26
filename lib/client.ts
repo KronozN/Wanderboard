@@ -1,11 +1,42 @@
 import type { Coordinates } from "./geo";
+import type { PlaceDetails } from "./placeDetails";
 import type { EventSearch, Forecast, Location, PlaceSearch } from "./types";
 
-async function getJSON<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(url, { signal });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error ?? "Request failed");
-  return body;
+/** The server's own message, with its HTTP status. */
+export class RequestError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
+    super(message);
+  }
+}
+
+interface RequestOptions {
+  method?: "GET" | "POST" | "PUT" | "DELETE";
+  body?: unknown;
+  signal?: AbortSignal;
+}
+
+export async function requestJSON<T>(
+  url: string,
+  { method, body, signal }: RequestOptions = {},
+): Promise<T> {
+  const response = await fetch(url, {
+    method,
+    signal,
+    ...(body !== undefined && {
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok)
+    throw new RequestError(
+      result?.error ?? result?.message ?? "Request failed",
+      response.status,
+    );
+  return result;
 }
 
 export const isAbortError = (error: unknown) =>
@@ -24,9 +55,9 @@ export async function searchDestinations(
   signal?: AbortSignal,
 ): Promise<Location[]> {
   const params = new URLSearchParams({ q: query });
-  const { results } = await getJSON<{ results: Location[] }>(
+  const { results } = await requestJSON<{ results: Location[] }>(
     `/api/geocode?${params}`,
-    signal,
+    { signal },
   );
   return results;
 }
@@ -40,7 +71,17 @@ export async function fetchPlaces(
     ...near(centre),
     radius: String(radiusKm),
   });
-  return getJSON<PlaceSearch>(`/api/places?${params}`, signal);
+  return requestJSON<PlaceSearch>(`/api/places?${params}`, { signal });
+}
+
+/** Places that no longer exist are left out. */
+export async function fetchPlaceDetails(
+  ids: string[],
+): Promise<PlaceDetails[]> {
+  const { places } = await requestJSON<{ places: PlaceDetails[] }>(
+    `/api/places/details?ids=${ids.join()}`,
+  );
+  return places;
 }
 
 /** Never rejects: a plan is still useful without festivals, as long as the traveller is told. */
@@ -50,11 +91,13 @@ export async function fetchFestivals(
   end: string,
 ): Promise<EventSearch> {
   const params = new URLSearchParams({ ...near(centre), country, start, end });
-  return getJSON<EventSearch>(`/api/events?${params}`).catch(() => ({
+  return requestJSON<EventSearch>(`/api/events?${params}`).catch(() => ({
     events: [],
     warnings: ["Festivals could not be checked."],
   }));
 }
 
 export const fetchForecast = (where: Coordinates, signal?: AbortSignal) =>
-  getJSON<Forecast>(`/api/weather?${new URLSearchParams(near(where))}`, signal);
+  requestJSON<Forecast>(`/api/weather?${new URLSearchParams(near(where))}`, {
+    signal,
+  });

@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import OverBudget from "@/components/autoplan/OverBudget";
 import DestinationInput from "@/components/DestinationInput";
+import { useLibrary } from "@/components/LibraryProvider";
 import PlanFields from "@/components/PlanFields";
 import VibeButtons from "@/components/VibeButtons";
 import { useAutoPlan } from "@/hooks/useAutoPlan";
@@ -11,11 +12,10 @@ import { STYLE, STYLES } from "@/lib/cost";
 import { DEFAULT_PLAN, planFromQuery } from "@/lib/createTrip";
 import { addDays, localToday } from "@/lib/engine/time";
 import { parseQuery } from "@/lib/parseQuery";
-import { useStore } from "@/lib/store";
 import type { Location, Vibe } from "@/lib/types";
 
 export default function PlanForMe() {
-  const store = useStore();
+  const { library } = useLibrary();
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState<Location | null>(null);
   const [vibes, setVibes] = useState<Vibe[]>([]);
@@ -61,7 +61,7 @@ export default function PlanForMe() {
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!location) return;
-    const savedIds = new Set(store?.saved.map((item) => item.place.id));
+    const savedIds = new Set(library?.saved.map(({ placeId }) => placeId));
     autoPlan.plan({ location, vibes, wheelchair, savedIds, plan });
   }
 

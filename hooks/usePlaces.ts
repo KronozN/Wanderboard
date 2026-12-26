@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { errorMessage, fetchPlaces, isAbortError } from "@/lib/client";
+import { errorMessage, isAbortError } from "@/lib/client";
+import { searchNearby } from "@/lib/places";
 import type { Location, PlaceSearch } from "@/lib/types";
 
 const DEBOUNCE_MS = 400; // the radius slider fires many changes
@@ -18,7 +19,10 @@ export function usePlaces(location: Location | null, radius: number) {
       setLoading(true);
       setError("");
       try {
-        const search = await fetchPlaces(location, radius, controller.signal);
+        const search = await searchNearby(
+          { centre: location, radius },
+          controller.signal,
+        );
         setResult({ location, search });
       } catch (e) {
         if (isAbortError(e)) return;
