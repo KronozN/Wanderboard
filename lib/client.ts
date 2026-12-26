@@ -47,16 +47,23 @@ export async function fetchPlaces(
   return places;
 }
 
+export interface FestivalSearch {
+  events: Festival[];
+  /** Sources that could not be reached. */
+  warnings: string[];
+}
+
+/** Never rejects: a plan is still useful without festivals, as long as the traveller is told. */
 export async function fetchFestivals(
   { country, ...centre }: Location,
   start: string,
   end: string,
-): Promise<Festival[]> {
+): Promise<FestivalSearch> {
   const params = new URLSearchParams({ ...near(centre), country, start, end });
-  const { events } = await getJSON<{ events: Festival[] }>(
-    `/api/events?${params}`,
-  );
-  return events;
+  return getJSON<FestivalSearch>(`/api/events?${params}`).catch(() => ({
+    events: [],
+    warnings: ["Festivals could not be checked."],
+  }));
 }
 
 export const fetchForecast = (where: Coordinates, signal?: AbortSignal) =>

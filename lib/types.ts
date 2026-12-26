@@ -46,6 +46,8 @@ export interface Festival {
   to: string;
   blurb: string;
   recurring: boolean;
+  /** Where it is held. Left out for festivals celebrated across the whole country. */
+  at?: { lat: number; lng: number };
   url?: string;
   source?: string;
   checkedAt?: string;
@@ -83,7 +85,10 @@ export interface Trip {
   pace: Pace;
   vibes: Vibe[];
   wheelchair: boolean;
+  travellers: number;
   budget?: number; // USD per person, whole trip. Hard limit for suggested swaps.
+  /** What the traveller should know about how the plan was made. */
+  planNotes?: string[];
   days: TripDay[];
   rev: number; // bumped on every save; used for optimistic concurrency
   updatedAt: string;

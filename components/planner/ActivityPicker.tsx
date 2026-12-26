@@ -23,9 +23,17 @@ function findMatches(
     .slice(0, MAX_RESULTS);
 }
 
+/** For places without a confirmed wheelchair entrance. */
+const describeAccess = ({ wheelchair }: Place) =>
+  wheelchair === false
+    ? "entrance not wheelchair accessible"
+    : "wheelchair access not confirmed";
+
 interface Props {
   loadPlaces: () => Promise<Place[]>;
   usedIds: Set<string>;
+  /** Whether the trip needs wheelchair access. */
+  wheelchair: boolean;
   onPick: (place: Place) => void;
   onClose: () => void;
 }
@@ -33,6 +41,7 @@ interface Props {
 export default function ActivityPicker({
   loadPlaces,
   usedIds,
+  wheelchair,
   onPick,
   onClose,
 }: Props) {
@@ -60,6 +69,9 @@ export default function ActivityPicker({
               <span>
                 {place.vibe}, {place.rating.toFixed(1)}, about{" "}
                 {duration(place.visitMins)}
+                {wheelchair &&
+                  !place.wheelchair &&
+                  `, ${describeAccess(place)}`}
               </span>
             </button>
           </li>

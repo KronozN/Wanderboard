@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
     );
     const warnings = results.flatMap((result, i) =>
       result.status === "rejected"
-        ? [`${eventProviders[i].name} events unavailable.`]
+        ? [`Events from ${eventProviders[i].name} could not be checked.`]
         : [],
     );
     return NextResponse.json({ events, warnings });

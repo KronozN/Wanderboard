@@ -29,7 +29,7 @@ function toFestivals(event: TicketmasterEvent, checkedAt: string): Festival[] {
 }
 
 export const ticketmaster: EventsProvider = {
-  name: "ticketmaster",
+  name: "Ticketmaster",
   async between({ lat, lng }, from, to) {
     const key = process.env.TICKETMASTER_API_KEY;
     if (!key) return []; // optional provider

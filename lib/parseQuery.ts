@@ -4,11 +4,17 @@ import { VIBES, type Vibe } from "./types";
 export interface ParsedQuery {
   place: string;
   days?: number;
+  travellers?: number;
+  /** US$ for the whole group. */
+  budget?: number;
   vibes: Vibe[];
   style?: Style;
 }
 
 export const MAX_TRIP_DAYS = 14;
+export const MAX_TRAVELLERS = 20;
+const WEEKEND_DAYS = 2;
+const DAYS_PER_WEEK = 7;
 
 /** Each word's index is its value. */
 const NUMBER_WORDS = [
@@ -28,15 +34,27 @@ const NUMBER_WORDS = [
   "thirteen",
   "fourteen",
 ];
-const DAY_COUNT = new RegExp(
-  `\\b(\\d{1,2}|${NUMBER_WORDS.slice(1).join("|")})[ -]days?\\b`,
+const NUMBER = `(\\d{1,2}|an?|${NUMBER_WORDS.slice(1).join("|")})`;
+
+/** Trip details, each with the preposition that leads into it: "for three days", "under $900". */
+const LENGTH = new RegExp(
+  `(?:\\b(?:for|in|over)\\s+)?\\b${NUMBER}[ -](day|week)s?\\b`,
   "i",
 );
-const WEEKEND = /\bweekend\b/i;
-const ONE_WEEK = /\b(a|one) week\b/i;
+const WEEKEND =
+  /(?:\b(?:for|in|over|on)\s+)?(?:\b(?:an?|the|this|next)\s+)?\bweekend\b/i;
+const GROUP = new RegExp(
+  `(?:\\b(?:for|with)\\s+)?(?:\\b(?:a\\s+)?(?:family|group) of ${NUMBER}\\b|\\b${NUMBER} (?:people|persons?|adults?|travell?ers?)\\b)`,
+  "i",
+);
+const BUDGET =
+  /(?:\b(?:under|below|within|with|on|for|up to)\s+)?(?:\b(?:an?|my)\s+)?(?:\bbudget of\s+)?(?:\bUS)?\$\s?(\d[\d,]*)(k\b)?(?:\s+budget\b)?/i;
+const DETAILS = [LENGTH, WEEKEND, GROUP, BUDGET];
+
 const LEAD_IN =
-  /^(.*?)\b(?:in|to|around|near|exploring|explore|visiting|visit)\s+(.+)$/i;
+  /^(.*?)\b(?:in|to|around|near|exploring|explore|visiting|visit|tour of)\s+(.+)$/i;
 const TRAILING_DETAIL = /\s+(?:for|with|on|over|under|this|next)\s+/i;
+const LEADING_STYLE = /^(?:affordable|cheap|budget|luxury|premium)\s+/i;
 const VIBE_WORDS: Record<Vibe, RegExp> = {
   food: /\b(food|foodie|eat|eating|restaurants?|cafes?)\b/i,
   nature: /\b(nature|parks?|hik(?:e|es|ing)|outdoors?|wildlife)\b/i,
@@ -45,18 +63,34 @@ const VIBE_WORDS: Record<Vibe, RegExp> = {
   city: /\b(sightseeing|city break|shopping|landmarks)\b/i,
 };
 
+function toNumber(text: string): number {
+  if (/^\d/.test(text)) return Number(text);
+  if (/^an?$/i.test(text)) return 1;
+  return NUMBER_WORDS.indexOf(text.toLowerCase());
+}
+
+/** Zero is kept as 0, which callers treat as "not given". */
 function parseDays(query: string): number | undefined {
-  const count = query.match(DAY_COUNT)?.[1];
-  if (count) {
-    const days = /^\d/.test(count)
-      ? Number(count)
-      : NUMBER_WORDS.indexOf(count.toLowerCase());
-    // "0 days" is kept as 0, which callers treat as "not given".
-    return days && Math.min(MAX_TRIP_DAYS, days);
+  const length = query.match(LENGTH);
+  if (length) {
+    const [, count, unit] = length;
+    const daysPerUnit = unit.toLowerCase() === "week" ? DAYS_PER_WEEK : 1;
+    return Math.min(MAX_TRIP_DAYS, toNumber(count) * daysPerUnit);
   }
-  if (WEEKEND.test(query)) return 2;
-  if (ONE_WEEK.test(query)) return 7;
-  return undefined;
+  return WEEKEND.test(query) ? WEEKEND_DAYS : undefined;
+}
+
+function parseTravellers(query: string): number | undefined {
+  const group = query.match(GROUP);
+  if (!group) return undefined;
+  return Math.min(MAX_TRAVELLERS, toNumber(group[1] ?? group[2]));
+}
+
+function parseBudget(query: string): number | undefined {
+  const budget = query.match(BUDGET);
+  if (!budget) return undefined;
+  const [, amount, thousands] = budget;
+  return Number(amount.replaceAll(",", "")) * (thousands ? 1000 : 1);
 }
 
 function parseStyle(text: string): Style | undefined {
@@ -65,23 +99,39 @@ function parseStyle(text: string): Style | undefined {
   return undefined;
 }
 
-/** Rule-based reading of "three days exploring Melbourne". Plain place names pass through untouched. */
+const removeDetails = (query: string) =>
+  DETAILS.reduce((text, detail) => text.replace(detail, " "), query)
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** Rule-based reading of "three days exploring Melbourne for 2 people". Plain place names pass through untouched. */
 export function parseQuery(raw: string): ParsedQuery {
   const query = raw.trim().replace(/[.?!]+$/, "");
-  const days = parseDays(query);
-  const leadIn = query.match(LEAD_IN);
+  const details = {
+    days: parseDays(query),
+    travellers: parseTravellers(query),
+    budget: parseBudget(query),
+  };
+  const request = removeDetails(query);
+  // A preposition left at the front ("in Sydney") still has to count as a lead-in.
+  const leadIn = request.match(LEAD_IN);
 
   if (!leadIn) {
-    const dayPhrase = query.match(DAY_COUNT)?.[0] ?? WEEKEND;
-    const place = query.replace(dayPhrase, "").trim();
-    return { place: place || query, days, vibes: [] };
+    const place = request.replace(LEADING_STYLE, "");
+    const styleWord = request.slice(0, request.length - place.length);
+    return {
+      ...details,
+      place: place || query,
+      vibes: [],
+      style: parseStyle(styleWord),
+    };
   }
 
   const place = leadIn[2].split(TRAILING_DETAIL)[0].trim();
-  const rest = query.replace(place, "");
+  const rest = request.replace(place, "");
   return {
+    ...details,
     place,
-    days,
     vibes: VIBES.filter((vibe) => VIBE_WORDS[vibe].test(rest)),
     style: parseStyle(rest),
   };

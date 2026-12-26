@@ -21,10 +21,17 @@ let cachedText: string | null = null;
 let cachedState = EMPTY;
 const listeners = new Set<() => void>();
 
+/** Trips saved before group size was asked for were planned for one person. */
+const withTravellers = (trip: Trip): Trip => ({
+  ...trip,
+  travellers: trip.travellers ?? 1,
+});
+
 function parseState(text: string | null): State {
   if (!text) return EMPTY;
   try {
-    return { ...EMPTY, ...JSON.parse(text) };
+    const state: State = { ...EMPTY, ...JSON.parse(text) };
+    return { ...state, trips: state.trips.map(withTravellers) };
   } catch {
     return EMPTY;
   }

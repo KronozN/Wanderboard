@@ -141,8 +141,8 @@ function ChangeOptions({ change, pickedId, onPick }: ChangeOptionsProps) {
       </label>
       {picked && (
         <p className="delta">
-          Cost {signed(picked.costDelta, (amount) => `$${amount}`)}. Travel{" "}
-          {signed(picked.travelDelta, (amount) => `${amount} min`)}.{" "}
+          Cost {signed(picked.costDelta, (amount) => `$${amount}`)} per person.
+          Travel {signed(picked.travelDelta, (amount) => `${amount} min`)}.{" "}
           {confidenceLabel(picked.confidence)} confidence in the data.
         </p>
       )}

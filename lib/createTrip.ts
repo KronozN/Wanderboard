@@ -1,6 +1,7 @@
 import type { Style } from "./cost";
 import { buildDays } from "./engine/build";
-import { shortPlaceName } from "./format";
+import { plural, shortPlaceName } from "./format";
+import type { ParsedQuery } from "./parseQuery";
 import type { Festival, Location, Pace, Place, Trip, Vibe } from "./types";
 
 export interface PlanOptions {
@@ -8,8 +9,38 @@ export interface PlanOptions {
   days: number;
   pace: Pace;
   style: Style;
-  /** As typed. Empty, zero or invalid means no budget. */
+  travellers: number;
+  /** US$ for the whole group, as typed. Empty, zero or invalid means no budget. */
   budget: string;
+}
+
+export const DEFAULT_PLAN: PlanOptions = {
+  start: "",
+  days: 3,
+  pace: "balanced",
+  style: "comfort",
+  travellers: 1,
+  budget: "",
+};
+
+/** The plan details mentioned in a search phrase. Anything left out keeps its current value. */
+export function planFromQuery(query: ParsedQuery): Partial<PlanOptions> {
+  const { days, travellers, budget, style } = query;
+  return {
+    ...(days && { days }),
+    ...(travellers && { travellers }),
+    ...(budget && { budget: String(budget) }),
+    ...(style && { style }),
+  };
+}
+
+/** Per person, or undefined when no budget was given. */
+export function budgetPerPerson({
+  budget,
+  travellers,
+}: Pick<PlanOptions, "budget" | "travellers">) {
+  const total = Number(budget);
+  return total > 0 ? total / travellers : undefined;
 }
 
 export interface TripRequest {
@@ -21,12 +52,13 @@ export interface TripRequest {
   savedIds: Set<string>;
   plan: PlanOptions;
   festivals: Festival[];
+  planNotes: string[];
 }
 
 /** Returns null when no place fits the request. */
 export function createTrip(request: TripRequest): Trip | null {
   const { location, radius, vibes, wheelchair, plan } = request;
-  const { start, days, pace, style } = plan;
+  const { start, days, pace, style, travellers } = plan;
   const plannedDays = buildDays(request.places, {
     start,
     days,
@@ -38,17 +70,18 @@ export function createTrip(request: TripRequest): Trip | null {
   });
   if (!plannedDays.some((day) => day.entries.length)) return null;
 
-  const budget = Number(plan.budget);
   return {
     id: crypto.randomUUID(),
-    name: `${days} ${days === 1 ? "day" : "days"} in ${shortPlaceName(location.label)}`,
+    name: `${plural(days, "day")} in ${shortPlaceName(location.label)}`,
     location,
     radius,
     style,
     pace,
     vibes,
     wheelchair,
-    budget: budget > 0 ? budget : undefined,
+    travellers,
+    budget: budgetPerPerson(plan),
+    planNotes: request.planNotes,
     days: plannedDays,
     rev: 1,
     updatedAt: new Date().toISOString(),

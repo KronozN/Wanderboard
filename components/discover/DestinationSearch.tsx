@@ -1,3 +1,5 @@
+import Link from "next/link";
+import DestinationInput from "@/components/DestinationInput";
 import type { Location } from "@/lib/types";
 
 const EXAMPLES = [
@@ -16,43 +18,30 @@ interface Props {
 }
 
 export default function DestinationSearch({
-  query,
-  suggestions,
   showExamples,
-  onQueryChange,
-  onChoose,
+  ...inputProps
 }: Props) {
   return (
     <section className="hero">
       <h1>Where to next?</h1>
-      <div className="search">
-        <input
-          value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
-          placeholder="Three days exploring Melbourne"
-          aria-label="Search for a destination"
-          autoComplete="off"
-        />
-        {suggestions.length > 0 && (
-          <ul className="suggest" aria-label="Matching destinations">
-            {suggestions.map((location) => (
-              <li key={location.id}>
-                <button onClick={() => onChoose(location)}>
-                  {location.label}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      <DestinationInput {...inputProps} />
       {showExamples && (
-        <div className="chips">
-          {EXAMPLES.map((example) => (
-            <button key={example} onClick={() => onQueryChange(example)}>
-              {example}
-            </button>
-          ))}
-        </div>
+        <>
+          <div className="chips">
+            {EXAMPLES.map((example) => (
+              <button
+                key={example}
+                onClick={() => inputProps.onQueryChange(example)}
+              >
+                {example}
+              </button>
+            ))}
+          </div>
+          <p>
+            Short on time? <Link href="/plan">Have a trip planned for you</Link>
+            .
+          </p>
+        </>
       )}
     </section>
   );

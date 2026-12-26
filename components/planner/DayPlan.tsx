@@ -46,7 +46,7 @@ export default function DayPlan({
       <header className="ribbon">
         <h2>Day {dayIndex + 1}</h2>
         <span>{dateLabel(date)}</span>
-        <span>about US${dayCost(day, trip.style)}</span>
+        <span>about US${dayCost(day, trip.style)} per person</span>
       </header>
       {festivals.map((festival) => (
         <FestivalNote key={festival.name + festival.from} festival={festival} />
@@ -76,6 +76,7 @@ export default function DayPlan({
         <ActivityPicker
           loadPlaces={loadPlaces}
           usedIds={usedIds}
+          wheelchair={trip.wheelchair}
           onPick={addPlace}
           onClose={() => onAddingChange(false)}
         />
