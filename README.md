@@ -12,10 +12,18 @@ pnpm test && pnpm typecheck
 - `lib/engine/` is the planner: pure, deterministic functions with no network or AI. `build.ts` groups stops into days and orders them, `schedule.ts` times them and reports issues, `edit.ts` moves them, and `adapt.ts` finds affected stops, scores alternatives and applies approved ones. Scoring weights are at the top of `adapt.ts`, rain and wind thresholds at the top of `weather.ts`.
 - `lib/autoPlan.ts` is behind "Plan for me". It picks the most comfortable style the budget covers, then drops pricier places. If that still costs too much, it offers a shorter trip or the cheapest plan it found.
 - `lib/providers/` wraps outside services behind `PlacesProvider`, `EventsProvider` and `WeatherProvider`. Register replacements in `index.ts`. Keys stay server-side. `request.ts` gives them all the same timeout and error handling, and each search returns warnings for anything it could not load.
+- `lib/server/` holds accounts and their data, and `/api/trips` and `/api/saved` serve it. **No screen uses it yet**: trips still live in the browser. `trips.ts` saves in transactions, with a revision check and up to 50 earlier versions. `lib/storedTrip.ts` defines what is stored, which is place IDs and the traveller's own data, never Google's place details.
 - `lib/rateLimit.ts` limits API requests per visitor and in total. Each route sets its own limits.
 - `hooks/` holds state and data loading for the screens. `components/discover/`, `components/autoplan/` and `components/planner/` hold the parts of each screen.
 - `lib/store.ts` keeps trips in this browser's local storage, with a revision check so two tabs can't overwrite each other. Replace this file to move to a server.
 - `lib/parseQuery.ts` reads phrases like "three days exploring Melbourne" or "4 days in Sydney for 2 people under $1500" with rules.
+
+## Accounts database (optional)
+1. Create a Postgres database with PostGIS available, and fill in the accounts section of `.env.local`.
+2. Run `pnpm db:migrate`. For Neon or Supabase, use the direct connection string for this step.
+3. After changing `lib/server/schema.ts`, run `pnpm db:generate`, read the new SQL in `drizzle/`, and commit it.
+
+Tests need none of this: they run Postgres in process.
 
 ## Rules the engine keeps
 - Nothing changes without approval. Locked, booked and completed stops are never swapped.

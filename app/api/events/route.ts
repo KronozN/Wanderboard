@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { isIsoDate, tripLength } from "@/lib/engine/time";
 import { apiRoute, coordinateParams } from "@/lib/http";
 import { eventProviders } from "@/lib/providers";
-import { ProviderError } from "@/lib/providers/types";
+import { PublicError } from "@/lib/errors";
 
 const MAX_RANGE_DAYS = 31;
 const MAX_COUNTRY_LENGTH = 80;
@@ -17,7 +17,7 @@ function dateRangeParams(params: URLSearchParams) {
     start <= end &&
     tripLength(start, end) <= MAX_RANGE_DAYS;
   if (!isValid)
-    throw new ProviderError(
+    throw new PublicError(
       `Invalid date range (max ${MAX_RANGE_DAYS} days)`,
       400,
     );

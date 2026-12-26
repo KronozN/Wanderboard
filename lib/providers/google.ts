@@ -8,7 +8,8 @@ import {
   type Vibe,
 } from "../types";
 import { requestJson } from "./request";
-import { ProviderError, type PlacesProvider } from "./types";
+import { PublicError } from "../errors";
+import { type PlacesProvider } from "./types";
 
 const API_URL = "https://places.googleapis.com/v1";
 const MIN_REVIEWS = 50; // hides places with too few reviews for the rating to mean much
@@ -175,7 +176,7 @@ function toPlace(
 function apiKey(): string {
   const key = process.env.GOOGLE_PLACES_API_KEY;
   if (!key)
-    throw new ProviderError(
+    throw new PublicError(
       "GOOGLE_PLACES_API_KEY is not set. Enable Places API (New) in Google Cloud and add the key to .env.local.",
       503,
     );

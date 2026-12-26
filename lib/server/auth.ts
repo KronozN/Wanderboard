@@ -1,0 +1,46 @@
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { magicLink } from "better-auth/plugins/magic-link";
+import { PublicError } from "../errors";
+import { getDb } from "./db";
+import { sendSignInEmail } from "./email";
+import { requiredEnv } from "./env";
+import * as schema from "./schema";
+
+const LINK_MINUTES = 10;
+
+function googleProvider() {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  return clientId && clientSecret ? { google: { clientId, clientSecret } } : {};
+}
+
+const createAuth = () =>
+  betterAuth({
+    appName: "Wanderboard",
+    baseURL: requiredEnv("BETTER_AUTH_URL"),
+    secret: requiredEnv("BETTER_AUTH_SECRET"),
+    database: drizzleAdapter(getDb(), { provider: "pg", schema }),
+    // In the database, so that every server instance shares the counts.
+    rateLimit: { storage: "database" },
+    account: { encryptOAuthTokens: true },
+    socialProviders: googleProvider(),
+    plugins: [
+      magicLink({
+        expiresIn: LINK_MINUTES * 60,
+        storeToken: "hashed",
+        sendMagicLink: ({ email, url }) =>
+          sendSignInEmail(email, url, LINK_MINUTES),
+      }),
+    ],
+  });
+
+let auth: ReturnType<typeof createAuth> | undefined;
+export const getAuth = () => (auth ??= createAuth());
+
+/** The signed-in user's id. Every route that touches account data starts here. */
+export async function requireUserId(req: Request): Promise<string> {
+  const session = await getAuth().api.getSession({ headers: req.headers });
+  if (!session) throw new PublicError("Sign in first", 401);
+  return session.user.id;
+}

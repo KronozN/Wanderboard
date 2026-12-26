@@ -1,4 +1,4 @@
-import { ProviderError } from "./types";
+import { PublicError } from "../errors";
 
 /** One limit for every provider, covering the whole response. */
 export const TIMEOUT_MS = 8000;
@@ -15,7 +15,7 @@ function sentAt(response: Response): string {
   return date.toISOString();
 }
 
-/** Fetches JSON from a provider. Every failure becomes a ProviderError that is safe to show. */
+/** Fetches JSON from a provider. Every failure becomes a PublicError that is safe to show. */
 export async function requestJson<T>(
   service: string,
   url: string,
@@ -30,17 +30,17 @@ export async function requestJson<T>(
       // The reason can name our account, so it goes to the log only.
       const reason = (await response.text()).slice(0, LOGGED_CHARACTERS);
       console.error(`${service} returned ${response.status}: ${reason}`);
-      throw new ProviderError(
+      throw new PublicError(
         `${service} returned an error (${response.status}).`,
       );
     }
     return { body: await response.json(), fetchedAt: sentAt(response) };
   } catch (error) {
-    if (error instanceof ProviderError) throw error;
+    if (error instanceof PublicError) throw error;
     if (error instanceof Error && error.name === "TimeoutError")
-      throw new ProviderError(`${service} took too long to answer.`, 504);
+      throw new PublicError(`${service} took too long to answer.`, 504);
     if (error instanceof SyntaxError)
-      throw new ProviderError(`${service} sent an unreadable response.`);
-    throw new ProviderError(`${service} could not be reached.`);
+      throw new PublicError(`${service} sent an unreadable response.`);
+    throw new PublicError(`${service} could not be reached.`);
   }
 }

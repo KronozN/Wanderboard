@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { ZodType } from "zod";
 import type { Coordinates } from "./geo";
-import { ProviderError } from "./providers/types";
+import { PublicError } from "./errors";
 import { createRateLimiter, type RateLimit } from "./rateLimit";
 
 /** The number in a query parameter. A missing or blank one is invalid, not zero. */
@@ -13,7 +14,7 @@ export function numberParam(
   const text = req.nextUrl.searchParams.get(key)?.trim();
   const value = text ? Number(text) : NaN;
   if (!Number.isFinite(value) || value < min || value > max)
-    throw new ProviderError(`Invalid "${key}"`, 400);
+    throw new PublicError(`Invalid "${key}"`, 400);
   return value;
 }
 
@@ -22,9 +23,9 @@ export const coordinateParams = (req: NextRequest): Coordinates => ({
   lng: numberParam(req, "lng", -180, 180),
 });
 
-/** Provider errors carry a message that is safe to show. Anything else is logged and hidden. */
+/** Public errors carry a message that is safe to show. Anything else is logged and hidden. */
 function errorResponse(error: unknown) {
-  if (error instanceof ProviderError)
+  if (error instanceof PublicError)
     return NextResponse.json(
       { error: error.message },
       { status: error.status },
@@ -41,12 +42,13 @@ const clientAddress = (req: NextRequest) =>
   req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "unknown";
 
 /** Wraps an API handler with a rate limit and error responses. */
-export function apiRoute(
+export function apiRoute<Context = unknown>(
   limit: RateLimit,
-  handler: (req: NextRequest) => Promise<Response>,
+  handler: (req: NextRequest, context: Context) => Promise<Response>,
 ) {
   const secondsToWait = createRateLimiter(limit);
-  return async (req: NextRequest): Promise<Response> => {
+  // Next always passes a context. It is optional here so that routes without one are easy to call in tests.
+  return async (req: NextRequest, context?: Context): Promise<Response> => {
     const wait = secondsToWait(clientAddress(req));
     if (wait)
       return NextResponse.json(
@@ -54,9 +56,37 @@ export function apiRoute(
         { status: 429, headers: { "Retry-After": String(wait) } },
       );
     try {
-      return await handler(req);
+      return await handler(req, context as Context);
     } catch (error) {
       return errorResponse(error);
     }
   };
+}
+
+const MAX_BODY_CHARACTERS = 500_000;
+
+/**
+ * Reads and checks a JSON body, dropping fields the schema doesn't know.
+ * Requiring the JSON content type also stops other sites from posting forms with the visitor's cookies.
+ */
+export async function jsonBody<T>(
+  req: NextRequest,
+  schema: ZodType<T>,
+): Promise<T> {
+  if (!req.headers.get("content-type")?.startsWith("application/json"))
+    throw new PublicError("Send JSON", 415);
+  const text = await req.text();
+  if (text.length > MAX_BODY_CHARACTERS)
+    throw new PublicError("That is too much data", 413);
+
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new PublicError("Invalid JSON", 400);
+  }
+  const result = schema.safeParse(body);
+  if (result.success) return result.data;
+  const [issue] = result.error.issues;
+  throw new PublicError(`Invalid ${issue.path.join(".") || "request"}`, 400);
 }

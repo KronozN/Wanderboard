@@ -1,6 +1,7 @@
 import type { Forecast } from "../types";
 import { requestJson } from "./request";
-import { ProviderError, type WeatherProvider } from "./types";
+import { PublicError } from "../errors";
+import { type WeatherProvider } from "./types";
 
 const CACHE_SECONDS = 30 * 60;
 const FREE_SERVER = "https://api.open-meteo.com";
@@ -59,9 +60,7 @@ export const openMeteo: WeatherProvider = {
       { next: { revalidate: CACHE_SECONDS } },
     );
     if (!Array.isArray(body.hourly?.time))
-      throw new ProviderError(
-        "The weather service sent an unexpected response",
-      );
+      throw new PublicError("The weather service sent an unexpected response");
     return {
       ...groupByDate(body.hourly),
       source: "Open-Meteo",
