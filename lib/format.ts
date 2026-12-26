@@ -1,0 +1,28 @@
+const LOCALE = "en-AU";
+const MS_PER_HOUR = 60 * 60 * 1000;
+
+export const formatNumber = (value: number) => value.toLocaleString(LOCALE);
+
+export const formatClock = (iso: string) =>
+  new Date(iso).toLocaleTimeString(LOCALE, {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+export const formatDateTime = (iso: string) =>
+  new Date(iso).toLocaleString(LOCALE, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+
+export function timeAgo(iso: string): string {
+  const hours = Math.floor(
+    (Date.now() - new Date(iso).getTime()) / MS_PER_HOUR,
+  );
+  if (hours < 1) return "under an hour ago";
+  if (hours < 48) return `${hours} h ago`;
+  return `${Math.floor(hours / 24)} days ago`;
+}
+
+/** "Sydney, New South Wales, Australia" becomes "Sydney". */
+export const shortPlaceName = (label: string) => label.split(",")[0];
