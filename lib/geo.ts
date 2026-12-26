@@ -1,5 +1,19 @@
-export function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
-  const r = (x: number) => (x * Math.PI) / 180, dLat = r(b.lat - a.lat), dLng = r(b.lng - a.lng);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 12742 * Math.asin(Math.sqrt(h));
+export interface Coordinates {
+  lat: number;
+  lng: number;
+}
+
+const EARTH_DIAMETER_KM = 12742;
+const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+
+/** Straight-line (great-circle) distance. */
+export function distanceKm(a: Coordinates, b: Coordinates): number {
+  const dLat = toRadians(b.lat - a.lat);
+  const dLng = toRadians(b.lng - a.lng);
+  const haversine =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRadians(a.lat)) *
+      Math.cos(toRadians(b.lat)) *
+      Math.sin(dLng / 2) ** 2;
+  return EARTH_DIAMETER_KM * Math.asin(Math.sqrt(haversine));
 }

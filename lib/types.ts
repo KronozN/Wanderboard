@@ -1,11 +1,19 @@
 import type { Style } from "./cost";
 
-export type Vibe = "food" | "nature" | "culture" | "city";
+export const VIBES = ["food", "nature", "culture", "city"] as const;
+export type Vibe = (typeof VIBES)[number];
+export type PriceLevel = 0 | 1 | 2 | 3 | 4;
 export type Pace = "relaxed" | "balanced" | "intensive";
 /** "unknown" is a real answer: never treat it as indoor or outdoor. */
 export type Exposure = "indoor" | "outdoor" | "unknown";
 
-export interface Location { id: string; label: string; lat: number; lng: number; country: string }
+export interface Location {
+  id: string;
+  label: string;
+  lat: number;
+  lng: number;
+  country: string;
+}
 
 export interface Place {
   id: string;
@@ -17,7 +25,7 @@ export interface Place {
   blurb: string;
   lat: number;
   lng: number;
-  priceLevel?: 0 | 1 | 2 | 3 | 4;
+  priceLevel?: PriceLevel;
   address?: string;
   exposure: Exposure;
   visitMins: number; // our estimate by place type, not provider data
@@ -55,8 +63,17 @@ export interface Entry {
   done?: boolean;
   reportedClosed?: boolean;
 }
-export interface TripDay { date: string; entries: Entry[]; festivals: Festival[] }
-export interface Version { rev: number; at: string; label: string; days: TripDay[] }
+export interface TripDay {
+  date: string;
+  entries: Entry[];
+  festivals: Festival[];
+}
+export interface Version {
+  rev: number;
+  at: string;
+  label: string;
+  days: TripDay[];
+}
 export interface Trip {
   id: string;
   name: string;
@@ -73,8 +90,15 @@ export interface Trip {
   history: Version[]; // snapshots taken before each accepted adaptation or restore
 }
 
-export interface HourWeather { h: number; prob: number; mm: number; code: number; gust: number }
-export interface Forecast { days: Record<string, HourWeather[]>; source: string; fetchedAt: string }
-
-/** Used only by components/DayRibbon.tsx. The planner uses TripDay. */
-export interface Day { n: number; date: string; color: string; region: string; places: Place[]; festivals: Festival[] }
+export interface HourWeather {
+  h: number; // hour of the day, 0–23
+  prob: number; // chance of rain, percent
+  mm: number;
+  code: number; // WMO weather code
+  gust: number; // km/h
+}
+export interface Forecast {
+  days: Record<string, HourWeather[]>;
+  source: string;
+  fetchedAt: string;
+}

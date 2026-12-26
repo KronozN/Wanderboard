@@ -1,85 +1,254 @@
-import type { Exposure, Place, Vibe } from "../types";
-import { PlacesProvider, ProviderError } from "./types";
+import { MINUTES_PER_DAY, MINUTES_PER_WEEK } from "../engine/time";
+import type { Coordinates } from "../geo";
+import {
+  VIBES,
+  type Exposure,
+  type Place,
+  type PriceLevel,
+  type Vibe,
+} from "../types";
+import { ProviderError, type PlacesProvider } from "./types";
 
+const API_URL = "https://places.googleapis.com/v1";
+const SEARCH_TIMEOUT_MS = 10000;
+const PHOTO_TIMEOUT_MS = 8000;
 const MIN_REVIEWS = 50; // hides places with too few reviews for the rating to mean much
-const GROUPS: Record<Vibe, string[]> = {
+const DEFAULT_VISIT_MINUTES = 75;
+
+const TYPES_BY_VIBE: Record<Vibe, string[]> = {
   food: ["restaurant", "cafe"],
   nature: ["park", "national_park"],
-  culture: ["museum", "art_gallery", "church", "hindu_temple", "mosque", "synagogue"],
-  city: ["tourist_attraction", "amusement_park", "aquarium", "zoo", "shopping_mall"],
+  culture: [
+    "museum",
+    "art_gallery",
+    "church",
+    "hindu_temple",
+    "mosque",
+    "synagogue",
+  ],
+  city: [
+    "tourist_attraction",
+    "amusement_park",
+    "aquarium",
+    "zoo",
+    "shopping_mall",
+  ],
 };
-const PRICE: Record<string, 0 | 1 | 2 | 3 | 4> = { PRICE_LEVEL_FREE: 0, PRICE_LEVEL_INEXPENSIVE: 1, PRICE_LEVEL_MODERATE: 2, PRICE_LEVEL_EXPENSIVE: 3, PRICE_LEVEL_VERY_EXPENSIVE: 4 };
-const FIELDS = ["id", "displayName", "rating", "userRatingCount", "primaryType", "types", "location", "editorialSummary", "priceLevel", "regularOpeningHours.periods", "accessibilityOptions", "shortFormattedAddress", "businessStatus", "photos"].map(f => `places.${f}`).join(",");
+const PRICE_LEVELS: Record<string, PriceLevel> = {
+  PRICE_LEVEL_FREE: 0,
+  PRICE_LEVEL_INEXPENSIVE: 1,
+  PRICE_LEVEL_MODERATE: 2,
+  PRICE_LEVEL_EXPENSIVE: 3,
+  PRICE_LEVEL_VERY_EXPENSIVE: 4,
+};
+const FIELD_MASK = [
+  "id",
+  "displayName",
+  "rating",
+  "userRatingCount",
+  "primaryType",
+  "types",
+  "location",
+  "editorialSummary",
+  "priceLevel",
+  "regularOpeningHours.periods",
+  "accessibilityOptions",
+  "shortFormattedAddress",
+  "businessStatus",
+  "photos",
+]
+  .map((field) => `places.${field}`)
+  .join(",");
 
-const OUTDOOR = /(^|_)(park|garden|beach|zoo|hiking_area|marina|plaza|playground|farm)$/;
-const INDOOR = /(museum|gallery|church|temple|mosque|synagogue|aquarium|mall|restaurant|cafe|library|theater|cinema)/;
-/** From the primary type only. Generic types such as tourist_attraction stay "unknown". */
-export const exposureOf = (type = ""): Exposure => (OUTDOOR.test(type) ? "outdoor" : INDOOR.test(type) ? "indoor" : "unknown");
-const VISIT: [RegExp, number][] = [[/amusement_park/, 240], [/zoo|national_park/, 180], [/museum|aquarium/, 120], [/gallery|park|garden|mall|beach/, 90], [/cafe|church|temple|mosque|synagogue/, 45]];
-const visitMins = (type = "") => VISIT.find(([r]) => r.test(type))?.[1] ?? 75;
+const OUTDOOR =
+  /(^|_)(park|garden|beach|zoo|hiking_area|marina|plaza|playground|farm)$/;
+const INDOOR =
+  /(museum|gallery|church|temple|mosque|synagogue|aquarium|mall|restaurant|cafe|library|theater|cinema)/;
+/** The first match wins, so specific types come before general ones. */
+const VISIT_MINUTES: [type: RegExp, minutes: number][] = [
+  [/amusement_park/, 240],
+  [/zoo|national_park/, 180],
+  [/museum|aquarium/, 120],
+  [/gallery|park|garden|mall|beach/, 90],
+  [/cafe|church|temple|mosque|synagogue/, 45],
+];
 
-export function toHours(periods?: any[]): [number, number][] | undefined {
-  if (!periods?.length) return undefined;
-  if (periods.some(p => !p.close)) return [[0, 14 * 1440]]; // always open
-  const at = (x: any) => (x.day ?? 0) * 1440 + (x.hour ?? 0) * 60 + (x.minute ?? 0);
-  return periods.map(p => { const o = at(p.open), c = at(p.close); return [o, c > o ? c : c + 7 * 1440]; });
+interface GoogleTime {
+  day?: number;
+  hour?: number;
+  minute?: number;
 }
-const apiKey = () => {
-  const key = process.env.GOOGLE_PLACES_API_KEY;
-  if (!key) throw new ProviderError("GOOGLE_PLACES_API_KEY is not set. Enable Places API (New) in Google Cloud and add the key to .env.local.", 503);
-  return key;
-};
+interface GooglePeriod {
+  open: GoogleTime;
+  close?: GoogleTime;
+}
+interface GooglePlace {
+  id: string;
+  displayName?: { text?: string };
+  rating?: number;
+  userRatingCount?: number;
+  primaryType?: string;
+  location?: { latitude: number; longitude: number };
+  editorialSummary?: { text?: string };
+  priceLevel?: string;
+  regularOpeningHours?: { periods?: GooglePeriod[] };
+  accessibilityOptions?: { wheelchairAccessibleEntrance?: boolean };
+  shortFormattedAddress?: string;
+  businessStatus?: string;
+  photos?: {
+    name: string;
+    authorAttributions?: { displayName?: string; uri?: string }[];
+  }[];
+}
 
-async function search(vibe: Vibe, lat: number, lng: number, radiusM: number, key: string): Promise<Place[]> {
-  const res = await fetch("https://places.googleapis.com/v1/places:searchNearby", {
+/** From the primary type only. Generic types such as tourist_attraction stay "unknown". */
+export function exposureOf(type = ""): Exposure {
+  if (OUTDOOR.test(type)) return "outdoor";
+  if (INDOOR.test(type)) return "indoor";
+  return "unknown";
+}
+
+const visitMinutes = (type = "") =>
+  VISIT_MINUTES.find(([pattern]) => pattern.test(type))?.[1] ??
+  DEFAULT_VISIT_MINUTES;
+
+const minuteOfWeek = ({ day = 0, hour = 0, minute = 0 }: GoogleTime) =>
+  day * MINUTES_PER_DAY + hour * 60 + minute;
+
+export function toHours(periods?: GooglePeriod[]): Place["hours"] {
+  if (!periods?.length) return undefined;
+  const hours: [number, number][] = [];
+  for (const { open, close } of periods) {
+    // Google leaves out the closing time of a place that is always open.
+    if (!close) return [[0, 2 * MINUTES_PER_WEEK]];
+    const opens = minuteOfWeek(open);
+    const closes = minuteOfWeek(close);
+    hours.push([opens, closes > opens ? closes : closes + MINUTES_PER_WEEK]);
+  }
+  return hours;
+}
+
+function toPhoto(photo: NonNullable<GooglePlace["photos"]>[number]) {
+  const author = photo.authorAttributions?.[0];
+  return {
+    name: photo.name,
+    by: author?.displayName ?? "",
+    byUri: author?.uri,
+  };
+}
+
+/** null when the place lacks the basics, or has too few reviews to trust its rating. */
+function toPlace(
+  result: GooglePlace,
+  vibe: Vibe,
+  fetchedAt: string,
+): Place | null {
+  const { rating, location, primaryType, businessStatus } = result;
+  const name = result.displayName?.text;
+  const reviews = result.userRatingCount ?? 0;
+  if (!rating || !name || !location || reviews < MIN_REVIEWS) return null;
+
+  const photo = result.photos?.[0];
+  return {
+    id: result.id,
+    name,
+    vibe,
+    rating,
+    reviews,
+    ratingSource: "stars",
+    priceLevel: PRICE_LEVELS[result.priceLevel ?? ""],
+    blurb:
+      result.editorialSummary?.text ?? (primaryType ?? "").replace(/_/g, " "),
+    lat: location.latitude,
+    lng: location.longitude,
+    address: result.shortFormattedAddress,
+    exposure: exposureOf(primaryType),
+    visitMins: visitMinutes(primaryType),
+    hours: toHours(result.regularOpeningHours?.periods),
+    wheelchair: result.accessibilityOptions?.wheelchairAccessibleEntrance,
+    photo: photo && toPhoto(photo),
+    closed: businessStatus ? businessStatus !== "OPERATIONAL" : undefined,
+    fetchedAt,
+  };
+}
+
+function apiKey(): string {
+  const key = process.env.GOOGLE_PLACES_API_KEY;
+  if (!key)
+    throw new ProviderError(
+      "GOOGLE_PLACES_API_KEY is not set. Enable Places API (New) in Google Cloud and add the key to .env.local.",
+      503,
+    );
+  return key;
+}
+
+async function searchByVibe(
+  vibe: Vibe,
+  { lat, lng }: Coordinates,
+  radiusKm: number,
+  key: string,
+): Promise<Place[]> {
+  const response = await fetch(`${API_URL}/places:searchNearby`, {
     method: "POST",
     cache: "no-store", // Google's terms limit caching of Places content
-    signal: AbortSignal.timeout(10000),
-    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": FIELDS },
+    signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
+    headers: {
+      "Content-Type": "application/json",
+      "X-Goog-Api-Key": key,
+      "X-Goog-FieldMask": FIELD_MASK,
+    },
     body: JSON.stringify({
-      includedTypes: GROUPS[vibe], maxResultCount: 20, rankPreference: "POPULARITY",
-      locationRestriction: { circle: { center: { latitude: lat, longitude: lng }, radius: radiusM } },
+      includedTypes: TYPES_BY_VIBE[vibe],
+      maxResultCount: 20,
+      rankPreference: "POPULARITY",
+      locationRestriction: {
+        circle: {
+          center: { latitude: lat, longitude: lng },
+          radius: radiusKm * 1000,
+        },
+      },
     }),
   });
-  if (!res.ok) {
-    const msg = (await res.json().catch(() => null))?.error?.message;
-    throw new ProviderError(`Google Places: ${msg ?? res.status}`);
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new ProviderError(
+      `Google Places: ${body?.error?.message ?? response.status}`,
+    );
   }
   const fetchedAt = new Date().toISOString();
-  return ((await res.json()).places ?? []).flatMap((x: any): Place[] => {
-    if (!x.rating || !(x.userRatingCount >= MIN_REVIEWS) || !x.displayName?.text || !x.location) return [];
-    const ph = x.photos?.[0], author = ph?.authorAttributions?.[0];
-    return [{
-      id: x.id, name: x.displayName.text, vibe, rating: x.rating, reviews: x.userRatingCount, ratingSource: "stars",
-      priceLevel: PRICE[x.priceLevel],
-      blurb: x.editorialSummary?.text ?? (x.primaryType ?? "").replace(/_/g, " "),
-      lat: x.location.latitude, lng: x.location.longitude,
-      address: x.shortFormattedAddress,
-      exposure: exposureOf(x.primaryType), visitMins: visitMins(x.primaryType),
-      hours: toHours(x.regularOpeningHours?.periods),
-      wheelchair: x.accessibilityOptions?.wheelchairAccessibleEntrance,
-      photo: ph && { name: ph.name, by: author?.displayName ?? "", byUri: author?.uri },
-      closed: x.businessStatus ? x.businessStatus !== "OPERATIONAL" : undefined,
-      fetchedAt,
-    }];
-  });
+  const { places = [] }: { places?: GooglePlace[] } = await response.json();
+  return places.flatMap((result) => toPlace(result, vibe, fetchedAt) ?? []);
 }
 
 export const google: PlacesProvider = {
   name: "google",
-  async nearby(lat, lng, radiusKm) {
+  async nearby(centre, radiusKm) {
     const key = apiKey();
     // One request per vibe (20 results each), so the vibe filter works without guessing from type lists.
-    const out = await Promise.allSettled((Object.keys(GROUPS) as Vibe[]).map(v => search(v, lat, lng, radiusKm * 1000, key)));
-    const ok = out.flatMap(r => (r.status === "fulfilled" ? r.value : []));
-    const failed = out.find(r => r.status === "rejected");
-    if (failed && !ok.length) throw failed.reason instanceof ProviderError ? failed.reason : new ProviderError("Google Places did not respond");
+    const searches = await Promise.allSettled(
+      VIBES.map((vibe) => searchByVibe(vibe, centre, radiusKm, key)),
+    );
+    const places = searches.flatMap((search) =>
+      search.status === "fulfilled" ? search.value : [],
+    );
+    const failed = searches.find((search) => search.status === "rejected");
+    // Some results are better than none, so fail only when every search came back empty.
+    if (failed && !places.length)
+      throw failed.reason instanceof ProviderError
+        ? failed.reason
+        : new ProviderError("Google Places did not respond");
+
     const seen = new Set<string>();
-    return ok.filter(p => !seen.has(p.id) && seen.add(p.id));
+    return places.filter(({ id }) => !seen.has(id) && seen.add(id));
   },
   async photoUrl(name) {
-    const res = await fetch(`https://places.googleapis.com/v1/${name}/media?maxWidthPx=640&skipHttpRedirect=true`, { headers: { "X-Goog-Api-Key": apiKey() }, cache: "no-store", signal: AbortSignal.timeout(8000) });
-    if (!res.ok) throw new ProviderError("Photo unavailable", 404);
-    return (await res.json()).photoUri;
+    const params = "maxWidthPx=640&skipHttpRedirect=true";
+    const response = await fetch(`${API_URL}/${name}/media?${params}`, {
+      headers: { "X-Goog-Api-Key": apiKey() },
+      cache: "no-store",
+      signal: AbortSignal.timeout(PHOTO_TIMEOUT_MS),
+    });
+    if (!response.ok) throw new ProviderError("Photo unavailable", 404);
+    return (await response.json()).photoUri;
   },
 };

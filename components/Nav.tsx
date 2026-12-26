@@ -1,16 +1,33 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-const LINKS = [["/", "Discover"], ["/trips", "My trips"], ["/saved", "Saved places"]];
+
+const LINKS = [
+  { href: "/", label: "Discover" },
+  { href: "/trips", label: "My trips" },
+  { href: "/saved", label: "Saved places" },
+];
+
 export default function Nav() {
   const path = usePathname();
+  const isCurrent = (href: string) =>
+    href === "/" ? path === "/" : path.startsWith(href);
   return (
     <header className="nav">
-      <Link href="/" className="brand">Wanderboard</Link>
-      <nav aria-label="Main">{LINKS.map(([href, label]) => {
-        const on = href === "/" ? path === "/" : path.startsWith(href);
-        return <Link key={href} href={href} aria-current={on ? "page" : undefined}>{label}</Link>;
-      })}</nav>
+      <Link href="/" className="brand">
+        Wanderboard
+      </Link>
+      <nav aria-label="Main">
+        {LINKS.map(({ href, label }) => (
+          <Link
+            key={href}
+            href={href}
+            aria-current={isCurrent(href) ? "page" : undefined}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
     </header>
   );
 }

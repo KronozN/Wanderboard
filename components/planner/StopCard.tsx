@@ -1,0 +1,94 @@
+import { ENTRY_DRAG, entryDropTarget, startDrag } from "@/lib/drag";
+import type { Issue } from "@/lib/engine/schedule";
+import { hhmm } from "@/lib/engine/time";
+import type { Entry, Place } from "@/lib/types";
+import StopEditor, { type StopEditorProps } from "./StopEditor";
+
+function describe({ vibe, exposure, address }: Place): string {
+  const setting = exposure === "unknown" ? undefined : exposure;
+  return [vibe, setting, address].filter(Boolean).join(", ");
+}
+
+interface Props extends StopEditorProps {
+  entry: Entry;
+  issues: Issue[];
+  isFirst: boolean;
+  isLast: boolean;
+  onShift: (offset: number) => void;
+  /** Called with the id of another entry dropped on this one. */
+  onDropEntry: (entryId: string) => void;
+}
+
+export default function StopCard({
+  issues,
+  isFirst,
+  isLast,
+  onShift,
+  onDropEntry,
+  ...editorProps
+}: Props) {
+  const { entry, onPatch } = editorProps;
+  const { place, start, dur } = entry;
+  const isLocked = entry.lockedAt !== undefined;
+  return (
+    <li className={entry.done ? "done" : ""} {...entryDropTarget(onDropEntry)}>
+      {!isFirst && <p className="hop">about {entry.travel} min to get there</p>}
+      <article>
+        <div
+          className="stop-head"
+          draggable
+          onDragStart={(e) => startDrag(e, ENTRY_DRAG, entry.id, "move")}
+        >
+          <time>
+            {hhmm(start)}–{hhmm(start + dur)}
+          </time>
+          <h3>{place.name}</h3>
+        </div>
+        <p className="muted">{describe(place)}</p>
+        {issues.map((issue) => (
+          <p key={issue.kind} className="warn">
+            {issue.msg}
+          </p>
+        ))}
+        {!place.hours && (
+          <p className="muted">
+            Opening hours aren't published. Check before you go.
+          </p>
+        )}
+        {entry.booking && <p>Booking: {entry.booking}</p>}
+        {entry.notes && <p className="note">{entry.notes}</p>}
+        <div className="row">
+          <button
+            onClick={() => onShift(-1)}
+            disabled={isFirst}
+            aria-label={`Move ${place.name} earlier`}
+          >
+            ↑
+          </button>
+          <button
+            onClick={() => onShift(1)}
+            disabled={isLast}
+            aria-label={`Move ${place.name} later`}
+          >
+            ↓
+          </button>
+          <button
+            aria-pressed={isLocked}
+            onClick={() => onPatch({ lockedAt: isLocked ? undefined : start })}
+            aria-label={`Lock time of ${place.name}`}
+          >
+            {isLocked ? "Locked" : "Lock time"}
+          </button>
+          <button
+            aria-pressed={!!entry.done}
+            onClick={() => onPatch({ done: !entry.done })}
+            aria-label={`Mark ${place.name} done`}
+          >
+            Done
+          </button>
+        </div>
+        <StopEditor {...editorProps} />
+      </article>
+    </li>
+  );
+}

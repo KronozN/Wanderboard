@@ -9,8 +9,9 @@ pnpm install && pnpm dev   # http://localhost:3000
 pnpm test && pnpm typecheck
 ```
 ## How it works
-- `lib/engine/` is the planner: pure, deterministic functions with no network or AI. `schedule.ts` groups and times stops, `adapt.ts` finds affected stops, scores alternatives and applies approved ones. Weights and rain thresholds are constants at the top of `adapt.ts`.
+- `lib/engine/` is the planner: pure, deterministic functions with no network or AI. `build.ts` groups stops into days and orders them, `schedule.ts` times them and reports issues, `edit.ts` moves them, and `adapt.ts` finds affected stops, scores alternatives and applies approved ones. Scoring weights are at the top of `adapt.ts`, rain and wind thresholds at the top of `weather.ts`.
 - `lib/providers/` wraps outside services behind `PlacesProvider`, `EventsProvider` and `WeatherProvider`. Register replacements in `index.ts`. Keys stay server-side.
+- `hooks/` holds state and data loading for the screens. `components/discover/` and `components/planner/` hold the parts of each screen.
 - `lib/store.ts` keeps trips in this browser's local storage, with a revision check so two tabs can't overwrite each other. Replace this file to move to a server.
 - `lib/parseQuery.ts` reads phrases like "three days exploring Melbourne" with rules.
 

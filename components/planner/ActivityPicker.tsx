@@ -1,0 +1,86 @@
+import { useEffect, useState } from "react";
+import { errorMessage } from "@/lib/client";
+import { quality } from "@/lib/engine/schedule";
+import { duration } from "@/lib/engine/time";
+import type { Place } from "@/lib/types";
+
+const MAX_RESULTS = 12;
+
+function findMatches(
+  places: Place[],
+  usedIds: Set<string>,
+  filter: string,
+): Place[] {
+  const text = filter.toLowerCase();
+  return places
+    .filter(
+      ({ id, closed, name, vibe }) =>
+        !usedIds.has(id) &&
+        !closed &&
+        `${name} ${vibe}`.toLowerCase().includes(text),
+    )
+    .sort((a, b) => quality(b) - quality(a))
+    .slice(0, MAX_RESULTS);
+}
+
+interface Props {
+  loadPlaces: () => Promise<Place[]>;
+  usedIds: Set<string>;
+  onPick: (place: Place) => void;
+  onClose: () => void;
+}
+
+export default function ActivityPicker({
+  loadPlaces,
+  usedIds,
+  onPick,
+  onClose,
+}: Props) {
+  const [places, setPlaces] = useState<Place[] | null>(null);
+  const [filter, setFilter] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    loadPlaces()
+      .then(setPlaces)
+      .catch((e) => setError(errorMessage(e)));
+  }, [loadPlaces]);
+
+  function renderResults() {
+    if (error) return <p role="alert">{error}</p>;
+    if (!places) return <p className="muted">Loading nearby places…</p>;
+    const matches = findMatches(places, usedIds, filter);
+    if (!matches.length) return <p>No matching places nearby.</p>;
+    return (
+      <ul>
+        {matches.map((place) => (
+          <li key={place.id}>
+            <button onClick={() => onPick(place)}>
+              <b>{place.name}</b>
+              <span>
+                {place.vibe}, {place.rating.toFixed(1)}, about{" "}
+                {duration(place.visitMins)}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  return (
+    <section className="picker" aria-label="Add an activity">
+      <div className="row">
+        <input
+          autoFocus
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          placeholder="Filter by name or vibe"
+          aria-label="Filter places"
+        />
+        <button onClick={onClose}>Cancel</button>
+      </div>
+      {renderResults()}
+    </section>
+  );
+}

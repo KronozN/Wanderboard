@@ -1,4 +1,10 @@
-import Planner from "@/components/Planner";
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  return <Planner id={(await params).id} />;
+import Planner from "@/components/planner/Planner";
+
+export default async function TripPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  return <Planner id={id} />;
 }
