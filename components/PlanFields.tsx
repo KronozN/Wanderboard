@@ -1,6 +1,8 @@
+import { useState } from "react";
 import type { PlanOptions } from "@/lib/createTrip";
 import { STOPS_PER_DAY } from "@/lib/engine/build";
-import { localToday } from "@/lib/engine/time";
+import { lastDayOf, localToday, tripLength } from "@/lib/engine/time";
+import { plural } from "@/lib/format";
 import { MAX_TRAVELLERS, MAX_TRIP_DAYS } from "@/lib/parseQuery";
 import type { Pace } from "@/lib/types";
 
@@ -20,6 +22,21 @@ interface Props {
 
 /** The questions every way of planning a trip has in common. */
 export default function PlanFields({ plan, onChange }: Props) {
+  // Holds a last day that can't be used yet, so typing isn't interrupted and the form can reject it.
+  const [invalidLastDay, setInvalidLastDay] = useState<string | null>(null);
+
+  function changeFirstDay(start: string) {
+    setInvalidLastDay(null);
+    onChange({ start });
+  }
+
+  function changeLastDay(lastDay: string) {
+    const days = tripLength(plan.start, lastDay);
+    const isValid = days >= 1 && days <= MAX_TRIP_DAYS;
+    setInvalidLastDay(isValid ? null : lastDay);
+    if (isValid) onChange({ days });
+  }
+
   return (
     <>
       <label>
@@ -29,24 +46,31 @@ export default function PlanFields({ plan, onChange }: Props) {
           required
           min={localToday()}
           value={plan.start}
-          onChange={(e) => onChange({ start: e.target.value })}
+          onChange={(e) => changeFirstDay(e.target.value)}
         />
       </label>
       <label>
-        Days
-        <NumberSelect
-          max={MAX_TRIP_DAYS}
-          value={plan.days}
-          onChange={(days) => onChange({ days })}
+        Last day ({plural(plan.days, "day")})
+        <input
+          type="date"
+          required
+          disabled={!plan.start}
+          min={plan.start}
+          max={lastDayOf(plan.start, MAX_TRIP_DAYS)}
+          value={invalidLastDay ?? lastDayOf(plan.start, plan.days)}
+          onChange={(e) => changeLastDay(e.target.value)}
         />
       </label>
       <label>
         People
-        <NumberSelect
-          max={MAX_TRAVELLERS}
+        <select
           value={plan.travellers}
-          onChange={(travellers) => onChange({ travellers })}
-        />
+          onChange={(e) => onChange({ travellers: Number(e.target.value) })}
+        >
+          {Array.from({ length: MAX_TRAVELLERS }, (_, i) => (
+            <option key={i}>{i + 1}</option>
+          ))}
+        </select>
       </label>
       <label>
         Total budget, US$ (optional)
@@ -72,21 +96,5 @@ export default function PlanFields({ plan, onChange }: Props) {
         </select>
       </label>
     </>
-  );
-}
-
-interface NumberSelectProps {
-  max: number;
-  value: number;
-  onChange: (value: number) => void;
-}
-
-function NumberSelect({ max, value, onChange }: NumberSelectProps) {
-  return (
-    <select value={value} onChange={(e) => onChange(Number(e.target.value))}>
-      {Array.from({ length: max }, (_, i) => (
-        <option key={i}>{i + 1}</option>
-      ))}
-    </select>
   );
 }

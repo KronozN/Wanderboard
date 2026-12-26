@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import PlanFields from "@/components/PlanFields";
 import { NOT_STORED, useOpenTrip } from "@/hooks/useOpenTrip";
 import { fetchFestivals } from "@/lib/client";
 import { STYLE, STYLES, type Style } from "@/lib/cost";
 import { createTrip, type PlanOptions } from "@/lib/createTrip";
-import { addDays } from "@/lib/engine/time";
+import { lastDayOf } from "@/lib/engine/time";
 import { shortPlaceName } from "@/lib/format";
 import type { Filters } from "@/lib/placeFilters";
 import type { Location, Place } from "@/lib/types";
@@ -32,10 +32,11 @@ export default function PlanForm({
   const [building, setBuilding] = useState(false);
   const [error, setError] = useState("");
 
-  async function build() {
+  async function build(event: FormEvent) {
+    event.preventDefault();
     setBuilding(true);
     setError("");
-    const lastDay = addDays(plan.start, plan.days - 1);
+    const lastDay = lastDayOf(plan.start, plan.days);
     const festivals = await fetchFestivals(location, plan.start, lastDay);
     const trip = createTrip({
       location,
@@ -60,7 +61,7 @@ export default function PlanForm({
   return (
     <section className="plan" aria-labelledby="plan-h">
       <h2 id="plan-h">Plan a trip to {shortPlaceName(location.label)}</h2>
-      <div className="fields">
+      <form className="fields" onSubmit={build}>
         <PlanFields plan={plan} onChange={onChange} />
         <label>
           Style
@@ -75,14 +76,10 @@ export default function PlanForm({
             ))}
           </select>
         </label>
-        <button
-          className="go"
-          onClick={build}
-          disabled={!plan.start || building}
-        >
+        <button className="go" disabled={!plan.start || building}>
           {building ? "Building…" : "Build itinerary"}
         </button>
-      </div>
+      </form>
       <p className="muted">
         Uses the vibe and wheelchair filters above, and puts saved places first.
       </p>

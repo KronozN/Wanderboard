@@ -5,7 +5,7 @@ import {
   type AutoPlanResult,
 } from "@/lib/autoPlan";
 import { errorMessage, fetchFestivals, fetchPlaces } from "@/lib/client";
-import { addDays } from "@/lib/engine/time";
+import { lastDayOf } from "@/lib/engine/time";
 import type { Trip } from "@/lib/types";
 import { NOT_STORED, useOpenTrip } from "./useOpenTrip";
 
@@ -22,7 +22,7 @@ export type OverBudgetResult = Extract<AutoPlanResult, { kind: "overBudget" }>;
 
 async function planFromAnswers(answers: TripAnswers): Promise<AutoPlanResult> {
   const { location, plan } = answers;
-  const lastDay = addDays(plan.start, plan.days - 1);
+  const lastDay = lastDayOf(plan.start, plan.days);
   const [places, festivals] = await Promise.all([
     fetchPlaces(location, SEARCH_RADIUS_KM),
     fetchFestivals(location, plan.start, lastDay),

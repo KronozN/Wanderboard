@@ -15,6 +15,18 @@ export function addDays(isoDate: string, count: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** Days in a trip, counting both the first and last. NaN when either date is incomplete. */
+export const tripLength = (firstDay: string, lastDay: string) =>
+  (utcMidnight(lastDay).getTime() - utcMidnight(firstDay).getTime()) /
+    (MINUTES_PER_DAY * 60_000) +
+  1;
+
+/** Empty when the first day is missing or incomplete. */
+export const lastDayOf = (firstDay: string, days: number) =>
+  Number.isNaN(utcMidnight(firstDay).getTime())
+    ? ""
+    : addDays(firstDay, days - 1);
+
 export function localToday(): string {
   const now = new Date();
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;

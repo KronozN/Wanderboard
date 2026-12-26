@@ -7,7 +7,7 @@ import {
 } from "@/lib/engine/adapt";
 import { buildDays, festivalOn } from "@/lib/engine/build";
 import { dayIssues, newEntry, reflow } from "@/lib/engine/schedule";
-import { isOpen, nextOpening } from "@/lib/engine/time";
+import { isOpen, lastDayOf, nextOpening, tripLength } from "@/lib/engine/time";
 import { parseQuery } from "@/lib/parseQuery";
 import { exposureOf, toHours } from "@/lib/providers/google";
 import type { Forecast, Place, Trip } from "@/lib/types";
@@ -77,6 +77,18 @@ const weather = (w = {}): Forecast => ({
 const park = place("park", { vibe: "nature", exposure: "outdoor" });
 const run = (t: Trip, c: Place[], f: Forecast | null = weather()) =>
   propose(t, findAffected(t, f, DATE), c, ["test"]);
+
+describe("trip dates", () => {
+  it("counts both the first and last day, across months and years", () => {
+    expect(tripLength("2027-03-01", "2027-03-01")).toBe(1);
+    expect(tripLength("2026-12-30", "2027-01-02")).toBe(4);
+    expect(lastDayOf("2026-12-30", 4)).toBe("2027-01-02");
+  });
+  it("has no answer while a date is missing", () => {
+    expect(tripLength("2027-03-01", "")).toBeNaN();
+    expect(lastDayOf("", 3)).toBe("");
+  });
+});
 
 describe("opening hours", () => {
   it("handles closed days, past-midnight closing and unknown hours", () => {
