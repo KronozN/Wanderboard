@@ -24,7 +24,7 @@ pnpm test && pnpm typecheck
 2. Run `pnpm db:migrate`. For Neon or Supabase, use the direct connection string for this step.
 3. After changing `lib/server/schema.ts`, run `pnpm db:generate`, read the new SQL in `drizzle/`, and commit it.
 
-Backups made by the database host still hold a deleted account until they expire, so keep their retention short and state it in the privacy policy.
+Backups still hold a deleted account until they expire, and a restore brings it back. `docs/backup-policy.md` sets how long they are kept and how to restore safely.
 
 Tests need none of this: they run Postgres in process.
 
@@ -35,7 +35,6 @@ Tests need none of this: they run Postgres in process.
 
 - `lib/server/report.ts` reports unexpected server errors, and provider failures: timeouts, outages and refused requests such as a used-up Google quota. Each provider problem is sent at most once in ten minutes per server process, so an issue's event count says nothing about how many people were affected.
 - `lib/sentryOptions.ts` keeps identity, addresses, cookies, headers, bodies, query strings and database values out of reports. `tests/report.test.ts` checks it. Performance tracing and session replay are off.
-- Name Sentry in the privacy policy.
 
 ## Rules the engine keeps
 - Nothing changes without approval. Locked, booked and completed stops are never swapped.
@@ -50,7 +49,7 @@ Tests need none of this: they run Postgres in process.
 - Budgets and costs are in US dollars. Flights are not included.
 - Festivals in `data/festivals.json` have approximate dates and are labelled unconfirmed. Ticketmaster is strongest in the US and Europe.
 - Rate limits are counted in each server process, so on Vercel or with several containers the real limit is higher. They identify visitors by the last `X-Forwarded-For` address, so run Docker behind a proxy that sets it. Set a daily quota on the Google key as well.
-- **Not ready for commercial use.** See `docs/provider-licensing.md` for what each provider still needs.
+- **Not ready for commercial use.** See `docs/provider-licensing.md` for what each provider still needs, and the checklist in `docs/privacy-policy-draft.md`.
 ## Deploy
 - Vercel: push to GitHub, import the repo, add the env vars in Project Settings.
 - Docker (add `--build-arg NEXT_PUBLIC_SENTRY_DSN=...` for error tracking): `docker build -t wanderboard . && docker run -p 3000:3000 --env-file .env.local wanderboard`
