@@ -13,6 +13,7 @@ export default function AccountMenu() {
   return (
     <div className="account">
       <span className="muted">{account.user.email}</span>
+      <Link href="/account">Account</Link>
       <button onClick={() => signOut().catch(() => setFailed(true))}>
         {failed ? "Try signing out again" : "Sign out"}
       </button>

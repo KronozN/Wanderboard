@@ -5,6 +5,7 @@ import { PublicError } from "../errors";
 import { getDb } from "./db";
 import { sendSignInEmail } from "./email";
 import { requiredEnv } from "./env";
+import { deletePendingLinks } from "./pendingLinks";
 import * as schema from "./schema";
 
 const LINK_MINUTES = 10;
@@ -31,10 +32,22 @@ const createAuth = () =>
     appName: "Wanderboard",
     baseURL: requiredEnv("BETTER_AUTH_URL"),
     secret: requiredEnv("BETTER_AUTH_SECRET"),
-    database: drizzleAdapter(getDb(), { provider: "pg", schema }),
+    database: drizzleAdapter(getDb(), {
+      provider: "pg",
+      schema,
+      // So that deleting an account removes all of it or nothing.
+      transaction: true,
+    }),
     // In the database, so that every server instance shares the counts.
     rateLimit: { storage: "database" },
     account: { encryptOAuthTokens: true },
+    // Better Auth allows this only within a day of signing in. Trips and saved places go with the user.
+    user: {
+      deleteUser: {
+        enabled: true,
+        beforeDelete: ({ email }) => deletePendingLinks(email),
+      },
+    },
     socialProviders: googleProvider(),
     plugins: [
       magicLink({

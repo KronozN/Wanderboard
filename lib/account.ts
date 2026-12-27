@@ -1,4 +1,4 @@
-import { requestJSON } from "./client";
+import { requestJSON, RequestError } from "./client";
 
 export interface Account {
   /** False when the server has no accounts set up. */
@@ -40,4 +40,18 @@ export async function signOut(): Promise<void> {
   await requestJSON("/api/auth/sign-out", { method: "POST", body: {} });
   // A full load clears everything the page still holds about the account.
   window.location.assign("/");
+}
+
+const SIGN_IN_AGAIN =
+  "To protect your account, this needs a recent sign-in. Sign out, sign in again and retry.";
+
+export async function deleteAccount(): Promise<void> {
+  try {
+    await requestJSON("/api/auth/delete-user", { method: "POST", body: {} });
+  } catch (e) {
+    if (e instanceof RequestError && e.code === "SESSION_EXPIRED")
+      throw new Error(SIGN_IN_AGAIN);
+    throw e;
+  }
+  window.location.assign("/account?deleted=1");
 }

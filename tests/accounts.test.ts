@@ -360,6 +360,87 @@ describe("account trips", () => {
   });
 });
 
+describe("deleting an account", () => {
+  const deleteAccount = (cookie?: string) =>
+    authRoute.POST(
+      request("/api/auth/delete-user", { method: "POST", body: {}, cookie }),
+    );
+  const rowsAbout = async (email: string) => {
+    const { rows } = await db.execute(
+      sql`select u.id from "user" u where u.email = ${email}
+          union all select v.id from verification v where v.value ilike ${`%"${email}"%`}`,
+    );
+    return rows.length;
+  };
+
+  it("removes everything of theirs, and nobody else's", async () => {
+    const email = "leaving@example.test";
+    const leaving = await signIn(email);
+    const otherDevice = await signIn(email);
+    const trip = crypto.randomUUID();
+    await create(leaving, trip);
+    await update(leaving, trip, { rev: 1, trip: stored, versionLabel: "v" });
+    await savedPlaceRoute.PUT(
+      request(`/api/saved/${PLACE.id}`, {
+        method: "PUT",
+        body: { vibe: "nature", where: "Sydney" },
+        cookie: leaving,
+      }),
+      withParams({ placeId: PLACE.id }),
+    );
+    const unusedLink = await requestLink("Leaving@Example.test");
+    const longerAddress = await requestLink(`not-${email}`);
+
+    const response = await deleteAccount(leaving);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("set-cookie")).toMatch(
+      /session_token=;.*Max-Age=0/,
+    );
+
+    expect(await rowsAbout(email)).toBe(0);
+    const { rows } = await db.execute(sql`
+      select user_id from trip where id = ${trip}
+      union all select trip_id::text from trip_version where trip_id = ${trip}
+      union all select user_id from saved_place
+      union all select user_id from session where user_id not in (select id from "user")
+      union all select user_id from account where user_id not in (select id from "user")`);
+    expect(rows).toEqual([]);
+    expect((await list(otherDevice)).status).toBe(401);
+    expect(cookieFrom(await authRoute.GET(request(unusedLink)))).not.toContain(
+      "session_token",
+    );
+    expect(cookieFrom(await authRoute.GET(request(longerAddress)))).toContain(
+      "session_token",
+    );
+    expect((await read(ana, id)).status).toBe(200);
+  });
+  it("needs a session, and one from the last day", async () => {
+    expect((await deleteAccount()).status).toBe(401);
+    const email = "stale@example.test";
+    const stale = await signIn(email);
+    await db.execute(
+      sql`update session set created_at = now() - interval '25 hours'
+          where user_id = (select id from "user" where email = ${email})`,
+    );
+    const response = await deleteAccount(stale);
+    expect(response.status).toBe(400);
+    expect((await response.json()).code).toBe("SESSION_EXPIRED");
+    expect(await rowsAbout(email)).toBe(1);
+  });
+  it("removes nothing when it fails part-way", async () => {
+    const email = "unlucky@example.test";
+    const unlucky = await signIn(email);
+    await db.execute(sql`
+      create function refuse() returns trigger language plpgsql as $$ begin raise 'refused'; end $$`);
+    await db.execute(
+      sql`create trigger refuse before delete on "user" for each row execute function refuse()`,
+    );
+    expect((await deleteAccount(unlucky)).status).toBe(500);
+    await db.execute(sql`drop trigger refuse on "user"`);
+    expect((await list(unlucky)).status).toBe(200);
+  });
+});
+
 describe("account saved places", () => {
   it("saves once, lists only the owner's, and removes", async () => {
     const call = (method: "PUT" | "DELETE", cookie: string) =>
