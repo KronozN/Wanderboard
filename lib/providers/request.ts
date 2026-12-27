@@ -1,4 +1,5 @@
 import { PublicError } from "../errors";
+import { reportProviderFailure } from "../server/report";
 
 /** One limit for every provider, covering the whole response. */
 export const TIMEOUT_MS = 8000;
@@ -37,18 +38,24 @@ export async function requestJson<T>(
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!response.ok) {
-      // The reason can name our account, so it goes to the log only.
       const reason = (await response.text()).slice(0, LOGGED_CHARACTERS);
-      console.error(`${service} returned ${response.status}: ${reason}`);
+      // A place that no longer exists is an answer, not a failure.
+      if (response.status !== 404)
+        reportProviderFailure(service, `status ${response.status}`, reason);
       throw new UpstreamError(service, response.status);
     }
     return { body: await response.json(), fetchedAt: sentAt(response) };
   } catch (error) {
     if (error instanceof PublicError) throw error;
-    if (error instanceof Error && error.name === "TimeoutError")
+    if (error instanceof Error && error.name === "TimeoutError") {
+      reportProviderFailure(service, "timed out");
       throw new PublicError(`${service} took too long to answer.`, 504);
-    if (error instanceof SyntaxError)
+    }
+    if (error instanceof SyntaxError) {
+      reportProviderFailure(service, "unreadable response");
       throw new PublicError(`${service} sent an unreadable response.`);
+    }
+    reportProviderFailure(service, "unreachable");
     throw new PublicError(`${service} could not be reached.`);
   }
 }

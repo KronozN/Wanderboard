@@ -7,6 +7,7 @@ import { NextRequest } from "next/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as getAccount } from "@/app/api/account/route";
 import * as authRoute from "@/app/api/auth/[...all]/route";
+import { GET as getHealth } from "@/app/api/health/route";
 import * as savedRoute from "@/app/api/saved/route";
 import * as savedPlaceRoute from "@/app/api/saved/[placeId]/route";
 import * as tripsRoute from "@/app/api/trips/route";
@@ -20,6 +21,11 @@ import type { Place, Trip } from "@/lib/types";
 // Real Postgres and PostGIS, running in this process, behind the real routes. Only email is faked.
 const db = drizzle(new PGlite({ extensions: { postgis } }), { schema });
 vi.mock("@/lib/server/db", () => ({ getDb: () => db }));
+const reportError = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/server/report", () => ({
+  reportError,
+  reportProviderFailure: vi.fn(),
+}));
 
 const ORIGIN = "http://localhost:3000";
 const PLACE: Place = {
@@ -422,9 +428,11 @@ describe("deleting an account", () => {
       sql`update session set created_at = now() - interval '25 hours'
           where user_id = (select id from "user" where email = ${email})`,
     );
+    reportError.mockClear();
     const response = await deleteAccount(stale);
     expect(response.status).toBe(400);
     expect((await response.json()).code).toBe("SESSION_EXPIRED");
+    expect(reportError).not.toHaveBeenCalled();
     expect(await rowsAbout(email)).toBe(1);
   });
   it("removes nothing when it fails part-way", async () => {
@@ -435,7 +443,9 @@ describe("deleting an account", () => {
     await db.execute(
       sql`create trigger refuse before delete on "user" for each row execute function refuse()`,
     );
+    reportError.mockClear();
     expect((await deleteAccount(unlucky)).status).toBe(500);
+    expect(reportError).toHaveBeenCalledOnce();
     await db.execute(sql`drop trigger refuse on "user"`);
     expect((await list(unlucky)).status).toBe(200);
   });
@@ -467,6 +477,24 @@ describe("account saved places", () => {
     expect(await saved(ana)).toHaveLength(1);
     await call("DELETE", ana);
     expect(await saved(ana)).toEqual([]);
+  });
+});
+
+describe("the health check", () => {
+  const health = () => getHealth(request("/api/health"));
+
+  it("fails when the accounts database doesn't answer", async () => {
+    vi.stubEnv("DATABASE_URL", "postgres://test");
+    expect((await health()).status).toBe(200);
+    vi.spyOn(db, "execute").mockRejectedValueOnce(new Error("down"));
+    expect((await health()).status).toBe(500);
+  });
+  it("needs no database when accounts aren't set up", async () => {
+    vi.stubEnv("DATABASE_URL", "");
+    const execute = vi.spyOn(db, "execute");
+    expect((await health()).status).toBe(200);
+    expect(execute).not.toHaveBeenCalled();
+    execute.mockRestore();
   });
 });
 

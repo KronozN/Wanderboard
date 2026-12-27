@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { isAPIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { magicLink } from "better-auth/plugins/magic-link";
 import { PublicError } from "../errors";
@@ -6,6 +7,7 @@ import { getDb } from "./db";
 import { sendSignInEmail } from "./email";
 import { requiredEnv } from "./env";
 import { deletePendingLinks } from "./pendingLinks";
+import { reportError } from "./report";
 import * as schema from "./schema";
 
 const LINK_MINUTES = 10;
@@ -27,6 +29,12 @@ function googleProvider() {
   return clientId && clientSecret ? { google: { clientId, clientSecret } } : {};
 }
 
+/** Better Auth's refusals, such as a stale session, and PublicErrors, which were reported where they happened. */
+const isExpected = (error: unknown) =>
+  isAPIError(error)
+    ? error.status !== "INTERNAL_SERVER_ERROR"
+    : error instanceof PublicError;
+
 const createAuth = () =>
   betterAuth({
     appName: "Wanderboard",
@@ -41,6 +49,12 @@ const createAuth = () =>
     // In the database, so that every server instance shares the counts.
     rateLimit: { storage: "database" },
     account: { encryptOAuthTokens: true },
+    onAPIError: {
+      // Better Auth answers these itself, so apiRoute never sees them.
+      onError: (error) => {
+        if (!isExpected(error)) reportError(error);
+      },
+    },
     // Better Auth allows this only within a day of signing in. Trips and saved places go with the user.
     user: {
       deleteUser: {

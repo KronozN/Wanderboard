@@ -28,6 +28,15 @@ Backups made by the database host still hold a deleted account until they expire
 
 Tests need none of this: they run Postgres in process.
 
+## Monitoring (optional)
+1. Create a Next.js project on [Sentry](https://sentry.io) and set the values in the last section of `.env.example`. The region where Sentry keeps the data is chosen when the organisation is created and can't be changed later.
+2. In Sentry, add an uptime monitor for `/api/health`. It fails when the app is down or the accounts database doesn't answer. Each check wakes a database that sleeps when idle, such as Neon's, so frequent checks keep it running and billed.
+3. In Sentry, add an alert for new issues, and choose who gets it.
+
+- `lib/server/report.ts` reports unexpected server errors, and provider failures: timeouts, outages and refused requests such as a used-up Google quota. Each provider problem is sent at most once in ten minutes per server process, so an issue's event count says nothing about how many people were affected.
+- `lib/sentryOptions.ts` keeps identity, addresses, cookies, headers, bodies, query strings and database values out of reports. `tests/report.test.ts` checks it. Performance tracing and session replay are off.
+- Name Sentry in the privacy policy.
+
 ## Rules the engine keeps
 - Nothing changes without approval. Locked, booked and completed stops are never swapped.
 - Unknown is not a pass: a place with unpublished hours is never suggested as an alternative, and wheelchair trips use confirmed entrances only.
@@ -44,4 +53,4 @@ Tests need none of this: they run Postgres in process.
 - **Not ready for commercial use.** See `docs/provider-licensing.md` for what each provider still needs.
 ## Deploy
 - Vercel: push to GitHub, import the repo, add the env vars in Project Settings.
-- Docker: `docker build -t wanderboard . && docker run -p 3000:3000 --env-file .env.local wanderboard`
+- Docker (add `--build-arg NEXT_PUBLIC_SENTRY_DSN=...` for error tracking): `docker build -t wanderboard . && docker run -p 3000:3000 --env-file .env.local wanderboard`
