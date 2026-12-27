@@ -4,7 +4,7 @@ Read from each provider's own pages on 27 December 2026. This is a working summa
 
 | Provider | Can we launch commercially as we are? | What is needed |
 |---|---|---|
-| Google Places | Yes, as far as storage goes | Set a billing quota |
+| Google Places | Yes, as far as storage goes | Set a billing quota, and publish terms of use and a privacy policy |
 | Open-Meteo | **No** | Buy a plan and set `OPEN_METEO_API_KEY` |
 | Photon | Not at real traffic | Run our own server and set `PHOTON_URL` |
 | Ticketmaster | **Unclear** | Written permission, or leave the key unset |
@@ -36,5 +36,5 @@ Read from each provider's own pages on 27 December 2026. This is a working summa
 
 - The terms forbid deriving revenue from the API. We found no exception, so ask Ticketmaster before using it in a paid or ad-supported product.
 - Event details may be stored only for a reasonable period, and must be removed within 24 hours if the owner asks. Trips don't store them: they are looked up when a trip is opened.
-- A privacy policy that explains data collection is required. We don't have one yet.
+- A privacy policy that explains data collection is required. Ours is a draft: `docs/privacy-policy-draft.md`.
 - The default allowance is 5,000 requests a day and 5 a second.
