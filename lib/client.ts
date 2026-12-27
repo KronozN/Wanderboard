@@ -7,6 +7,8 @@ export class RequestError extends Error {
   constructor(
     message: string,
     public status: number,
+    /** Better Auth's name for the problem. */
+    public code?: string,
   ) {
     super(message);
   }
@@ -35,6 +37,7 @@ export async function requestJSON<T>(
     throw new RequestError(
       result?.error ?? result?.message ?? "Request failed",
       response.status,
+      result?.code,
     );
   return result;
 }

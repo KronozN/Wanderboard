@@ -687,3 +687,11 @@ button[aria-pressed=true]:hover:not(:disabled){
         display:none;
     }
 }
+.notice h2{
+    margin-top:0;
+}
+.choices{
+    display:flex;
+    flex-wrap:wrap;
+    gap:.75rem;
+}
