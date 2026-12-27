@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import PlacesCredit from "@/components/PlacesCredit";
 import { useAdaptation } from "@/hooks/useAdaptation";
 import { useForecast } from "@/hooks/useForecast";
-import { useNearbyPlaces } from "@/hooks/useNearbyPlaces";
+import type { SaveStatus } from "@/hooks/useTrip";
 import { useTripEditor } from "@/hooks/useTripEditor";
-import { restoreVersion } from "@/lib/engine/adapt";
 import { localToday } from "@/lib/engine/time";
+import { searchNearby } from "@/lib/places";
 import type { Trip } from "@/lib/types";
 import AdaptPanel from "./AdaptPanel";
 import DayPlan from "./DayPlan";
@@ -16,19 +16,38 @@ import TripHeader from "./TripHeader";
 import VersionHistory from "./VersionHistory";
 import WeatherSummary from "./WeatherSummary";
 
-export default function Workspace({ trip }: { trip: Trip }) {
+interface Props {
+  trip: Trip;
+  /** What could not be looked up when the trip was opened. */
+  warnings: string[];
+  saveStatus: SaveStatus;
+  onSave: (trip: Trip, versionLabel?: string) => void;
+  onRestore: (versionRev: number) => void;
+}
+
+export default function Workspace({
+  trip,
+  warnings,
+  saveStatus,
+  onSave,
+  onRestore,
+}: Props) {
   const [activeDay, setActiveDay] = useState(0);
   const [adding, setAdding] = useState(false);
   const today = localToday();
-  const loadPlaces = useNearbyPlaces(trip);
-  const editor = useTripEditor(trip);
-  const weather = useForecast(trip.location);
+  const { location, radius } = trip;
+  const loadPlaces = useCallback(
+    () => searchNearby({ centre: location, radius }),
+    [location, radius],
+  );
+  const editor = useTripEditor(trip, onSave);
+  const weather = useForecast(location);
   const adaptation = useAdaptation({
     trip,
     forecast: weather.forecast,
     today,
     loadPlaces,
-    save: editor.save,
+    save: onSave,
   });
 
   function selectDay(index: number) {
@@ -36,14 +55,14 @@ export default function Workspace({ trip }: { trip: Trip }) {
     setAdding(false);
   }
 
-  function restore(index: number) {
-    editor.save(restoreVersion(trip, index));
+  function restore(versionRev: number) {
+    onRestore(versionRev);
     adaptation.dismiss();
   }
 
   return (
     <>
-      <TripHeader trip={trip} saveResult={editor.saveResult} />
+      <TripHeader trip={trip} saveStatus={saveStatus} />
       <div className="planner">
         <DayRail
           days={trip.days}
@@ -62,7 +81,7 @@ export default function Workspace({ trip }: { trip: Trip }) {
         />
         <aside className="side">
           <AdaptPanel trip={trip} adaptation={adaptation} />
-          <PlanNotes notes={trip.planNotes} />
+          <PlanNotes notes={[...(trip.planNotes ?? []), ...warnings]} />
           <WeatherSummary
             date={trip.days[activeDay].date}
             today={today}
@@ -73,7 +92,7 @@ export default function Workspace({ trip }: { trip: Trip }) {
             <h2>Route</h2>
             <RouteSketch days={trip.days} activeDay={activeDay} />
           </section>
-          <VersionHistory history={trip.history} onRestore={restore} />
+          <VersionHistory versions={trip.versions} onRestore={restore} />
         </aside>
       </div>
       <PlacesCredit />

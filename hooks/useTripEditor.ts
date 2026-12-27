@@ -1,27 +1,16 @@
-import { useState } from "react";
 import { moveEntry, reflowDays, updateDay } from "@/lib/engine/edit";
 import { newEntry } from "@/lib/engine/schedule";
 import { moveItem } from "@/lib/list";
-import { saveTrip, type SaveResult } from "@/lib/store";
 import type { Entry, Place, Trip, TripDay } from "@/lib/types";
 
-/** Edits to a stored trip. Each one re-times the days and saves at once. */
-export function useTripEditor(trip: Trip) {
-  const [saveResult, setSaveResult] = useState<SaveResult>("saved");
-
-  function save(next: Trip): boolean {
-    const result = saveTrip(next);
-    setSaveResult(result);
-    return result === "saved";
-  }
+/** Edits to a trip. Each one re-times the days and saves at once. */
+export function useTripEditor(trip: Trip, save: (trip: Trip) => void) {
   const saveDays = (days: TripDay[]) =>
     save({ ...trip, days: reflowDays(days) });
   const saveDay = (dayIndex: number, update: (entries: Entry[]) => Entry[]) =>
     saveDays(updateDay(trip.days, dayIndex, update));
 
   return {
-    saveResult,
-    save,
     addPlace: (dayIndex: number, place: Place) =>
       saveDay(dayIndex, (entries) => [...entries, newEntry(place)]),
     removeEntry: (dayIndex: number, entryId: string) =>

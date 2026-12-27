@@ -8,6 +8,17 @@ import { requiredEnv } from "./env";
 import * as schema from "./schema";
 
 const LINK_MINUTES = 10;
+const REQUIRED_SETTINGS = [
+  "DATABASE_URL",
+  "BETTER_AUTH_URL",
+  "BETTER_AUTH_SECRET",
+  "RESEND_API_KEY",
+  "EMAIL_FROM",
+];
+
+export const accountsAvailable = () =>
+  REQUIRED_SETTINGS.every((name) => process.env[name]);
+export const googleAvailable = () => "google" in googleProvider();
 
 function googleProvider() {
   const clientId = process.env.GOOGLE_CLIENT_ID;

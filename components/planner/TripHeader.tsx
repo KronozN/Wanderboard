@@ -1,26 +1,28 @@
+import type { SaveStatus } from "@/hooks/useTrip";
 import { groupBudget, groupCost, tripCost } from "@/lib/cost";
 import { dateLabel } from "@/lib/engine/time";
 import { formatNumber, plural } from "@/lib/format";
-import type { SaveResult } from "@/lib/store";
 import type { Trip } from "@/lib/types";
 
-const SAVE_MESSAGES: Record<SaveResult, string> = {
+const SAVE_MESSAGES: Record<SaveStatus, string> = {
   saved: "Saved",
+  saving: "Saving…",
   conflict:
-    "Not saved: this trip changed in another tab. Showing the latest version.",
-  failed: "Not saved: browser storage is full or blocked.",
+    "Not saved: this trip was changed somewhere else. Showing the latest version.",
+  failed: "Not saved. Your next change will try again, so keep this page open.",
 };
 
 interface Props {
   trip: Trip;
-  saveResult: SaveResult;
+  saveStatus: SaveStatus;
 }
 
-export default function TripHeader({ trip, saveResult }: Props) {
+export default function TripHeader({ trip, saveStatus }: Props) {
   const { name, days, style, travellers } = trip;
   const cost = groupCost(trip);
   const budget = groupBudget(trip);
   const overspend = budget === undefined ? 0 : cost - budget;
+  const isProblem = saveStatus === "conflict" || saveStatus === "failed";
   return (
     <div className="trip-head">
       <div>
@@ -39,8 +41,8 @@ export default function TripHeader({ trip, saveResult }: Props) {
           </p>
         )}
       </div>
-      <p role="status" className={saveResult === "saved" ? "muted" : "banner"}>
-        {SAVE_MESSAGES[saveResult]}
+      <p role="status" className={isProblem ? "banner" : "muted"}>
+        {SAVE_MESSAGES[saveStatus]}
       </p>
     </div>
   );

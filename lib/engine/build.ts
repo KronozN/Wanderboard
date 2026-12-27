@@ -208,11 +208,11 @@ export interface BuildOptions {
   wheelchair: boolean;
   /** Ids of places to put first, whatever their vibe. */
   mustSee?: Set<string>;
-  festivals: Festival[];
 }
 
+/** Festivals are left empty: they are looked up when a trip is opened. */
 export function buildDays(places: Place[], options: BuildOptions): TripDay[] {
-  const { vibes, wheelchair, festivals, mustSee = new Set<string>() } = options;
+  const { vibes, wheelchair, mustSee = new Set<string>() } = options;
   const dates = Array.from({ length: options.days }, (_, i) =>
     addDays(options.start, i),
   );
@@ -240,7 +240,7 @@ export function buildDays(places: Place[], options: BuildOptions): TripDay[] {
   return dates.map((date, i) => ({
     date,
     entries: bestOrder(groups[i].map(newEntry), date),
-    festivals: festivals.filter((festival) => festivalOn(festival, date)),
+    festivals: [],
   }));
 }
 

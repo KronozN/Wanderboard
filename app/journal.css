@@ -657,3 +657,33 @@ button[aria-pressed=true]:hover:not(:disabled){
         font-size:.9rem;
     }
 }
+.account{
+    display:flex;
+    align-items:center;
+    gap:.75rem;
+    min-width:0;
+}
+.account .muted{
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    max-width:14rem;
+}
+.account button{
+    white-space:nowrap;
+}
+.notice{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:1rem;
+    margin:1rem 0;
+}
+@media (max-width:700px){
+    .nav{
+        gap:1rem;
+    }
+    .account .muted{
+        display:none;
+    }
+}

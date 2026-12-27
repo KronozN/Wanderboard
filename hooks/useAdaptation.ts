@@ -15,7 +15,7 @@ interface AdaptationInput {
   forecast: Forecast | null;
   today: string;
   loadPlaces: () => Promise<PlaceSearch>;
-  save: (trip: Trip) => boolean;
+  save: (trip: Trip, versionLabel: string) => void;
 }
 
 /** Finds stops that no longer work, suggests swaps, and applies the ones the traveller accepts. */
@@ -65,7 +65,10 @@ export function useAdaptation({
     if (!proposal) return;
     const result = applyProposal(trip, proposal, picks);
     if (!result.ok) setError(result.error);
-    else if (save(result.trip)) dismiss();
+    else {
+      save(result.trip, result.versionLabel);
+      dismiss();
+    }
   }
 
   return { affected, proposal, warnings, busy, error, check, apply, dismiss };

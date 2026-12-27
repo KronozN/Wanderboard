@@ -1,20 +1,23 @@
 "use client";
 import Link from "next/link";
+import MoveToAccount from "@/components/account/MoveToAccount";
+import { useLibrary } from "@/components/LibraryProvider";
 import TripCard from "@/components/TripCard";
 import { localToday } from "@/lib/engine/time";
-import { useStore } from "@/lib/store";
-import type { Trip } from "@/lib/types";
+import type { TripListing } from "@/lib/storedTrip";
 
 export default function Trips() {
-  const store = useStore();
-  if (!store) return <p className="muted">Loading…</p>;
+  const { account, library, error } = useLibrary();
+  if (!library) return error ? null : <p className="muted">Loading…</p>;
 
+  const { trips } = library;
   const today = localToday();
-  const isPast = (trip: Trip) => trip.days.at(-1)!.date < today;
+  const isPast = (trip: TripListing) => trip.days.at(-1)!.date < today;
   return (
     <>
       <h1>My trips</h1>
-      {!store.trips.length && (
+      {account?.user && <MoveToAccount />}
+      {!trips.length && (
         <p>
           No trips yet. <Link href="/">Search for a destination</Link> to plan
           one.
@@ -22,17 +25,25 @@ export default function Trips() {
       )}
       <TripList
         title="Upcoming"
-        trips={store.trips.filter((trip) => !isPast(trip))}
+        trips={trips.filter((trip) => !isPast(trip))}
       />
-      <TripList title="Past" trips={store.trips.filter(isPast)} />
-      {store.trips.length > 0 && (
-        <p className="muted">Trips are stored in this browser only.</p>
+      <TripList title="Past" trips={trips.filter(isPast)} />
+      {!account?.user && trips.length > 0 && (
+        <p className="muted">
+          Trips are stored in this browser only.
+          {account?.available && (
+            <>
+              {" "}
+              <Link href="/sign-in">Sign in</Link> to keep them in your account.
+            </>
+          )}
+        </p>
       )}
     </>
   );
 }
 
-function TripList({ title, trips }: { title: string; trips: Trip[] }) {
+function TripList({ title, trips }: { title: string; trips: TripListing[] }) {
   if (!trips.length) return null;
   return (
     <section>

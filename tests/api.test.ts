@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as getEvents } from "@/app/api/events/route";
 import { GET as getPlaces } from "@/app/api/places/route";
+import { GET as getDetails } from "@/app/api/places/details/route";
 import { GET as getWeather } from "@/app/api/weather/route";
 import { apiRoute } from "@/lib/http";
 import { geocode } from "@/lib/providers/photon";
@@ -133,6 +134,31 @@ describe("provider results", () => {
     );
     const { places } = await (await getPlaces(request(PLACES))).json();
     expect(places.map((place: { id: string }) => place.id)).toEqual(["good"]);
+  });
+  it("looks places up by id, and leaves out ones that are gone", async () => {
+    fetchMock.mockImplementation(async (url) =>
+      String(url).endsWith("/gone")
+        ? json({}, 404)
+        : json(googlePlace("renamed", { userRatingCount: 3 })),
+    );
+    const response = await getDetails(
+      request("/api/places/details?ids=kept,gone"),
+    );
+    const { places } = await response.json();
+    expect(places).toMatchObject([{ id: "kept", reviews: 3 }]);
+  });
+  it.each([
+    "",
+    "a/../b",
+    "a,",
+    Array(41)
+      .fill(0)
+      .map((_, i) => i)
+      .join(),
+  ])("refuses to look up the ids %j", async (ids) => {
+    const path = `/api/places/details?ids=${encodeURIComponent(ids)}`;
+    expect((await getDetails(request(path))).status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
   it("reports failed and shortened event lists", async () => {
     const query =

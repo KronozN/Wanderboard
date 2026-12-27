@@ -6,5 +6,5 @@ export default async function TripPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  return <Planner id={id} />;
+  return <Planner key={id} id={id} />;
 }

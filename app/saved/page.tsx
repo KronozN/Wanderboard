@@ -2,24 +2,42 @@
 import Link from "next/link";
 import PlacesCredit from "@/components/PlacesCredit";
 import Postcard from "@/components/Postcard";
-import { useStore, type SavedPlace } from "@/lib/store";
+import { useSavedPlaces, type SavedPlaceDetails } from "@/hooks/useSavedPlaces";
 
 export default function Saved() {
-  const store = useStore();
-  if (!store) return <p className="muted">Loading…</p>;
-
-  const groups = Object.entries(
-    Object.groupBy(store.saved, (item) => item.where),
-  ) as [string, SavedPlace[]][];
+  const { places, error, reload } = useSavedPlaces();
   return (
     <>
       <h1>Saved places</h1>
-      {!groups.length && (
-        <p>
-          Nothing saved yet. <Link href="/">Find somewhere to go</Link>, then
-          press Save on a postcard.
-        </p>
+      {error && (
+        <div className="banner" role="alert">
+          <p>Your saved places could not be loaded. {error}</p>
+          <button onClick={reload}>Try again</button>
+        </div>
       )}
+      {places ? (
+        <SavedPlaces places={places} />
+      ) : (
+        !error && <p className="muted">Loading…</p>
+      )}
+    </>
+  );
+}
+
+function SavedPlaces({ places }: { places: SavedPlaceDetails[] }) {
+  if (!places.length)
+    return (
+      <p>
+        Nothing saved yet. <Link href="/">Find somewhere to go</Link>, then
+        press Save on a postcard.
+      </p>
+    );
+
+  const groups = Object.entries(
+    Object.groupBy(places, (item) => item.where),
+  ) as [string, SavedPlaceDetails[]][];
+  return (
+    <>
       {groups.map(([where, items]) => (
         <section key={where}>
           <h2>{where}</h2>
@@ -37,7 +55,7 @@ export default function Saved() {
           </div>
         </section>
       ))}
-      {groups.length > 0 && <PlacesCredit />}
+      <PlacesCredit />
     </>
   );
 }

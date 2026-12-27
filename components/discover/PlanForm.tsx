@@ -1,10 +1,9 @@
 import { useState, type FormEvent } from "react";
 import PlanFields from "@/components/PlanFields";
-import { NOT_STORED, useOpenTrip } from "@/hooks/useOpenTrip";
-import { fetchFestivals } from "@/lib/client";
+import { useOpenTrip } from "@/hooks/useOpenTrip";
+import { errorMessage } from "@/lib/client";
 import { STYLE, STYLES, type Style } from "@/lib/cost";
 import { createTrip, type PlanOptions } from "@/lib/createTrip";
-import { lastDayOf } from "@/lib/engine/time";
 import { shortPlaceName } from "@/lib/format";
 import type { Filters } from "@/lib/placeFilters";
 import type { Location, Place } from "@/lib/types";
@@ -37,10 +36,7 @@ export default function PlanForm({
 
   async function build(event: FormEvent) {
     event.preventDefault();
-    setBuilding(true);
     setError("");
-    const lastDay = lastDayOf(plan.start, plan.days);
-    const festivals = await fetchFestivals(location, plan.start, lastDay);
     const trip = createTrip({
       location,
       radius,
@@ -49,16 +45,22 @@ export default function PlanForm({
       wheelchair: filters.wheelchair,
       savedIds,
       plan,
-      festivals: festivals.events,
-      planNotes: [...placeWarnings, ...festivals.warnings],
+      planNotes: placeWarnings,
     });
-    setBuilding(false);
-
-    if (!trip)
+    if (!trip) {
       setError(
         "None of these places fit your filters. Clear a vibe or the wheelchair filter and try again.",
       );
-    else if (!openTrip(trip)) setError(NOT_STORED);
+      return;
+    }
+
+    setBuilding(true);
+    try {
+      await openTrip(trip);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+    setBuilding(false);
   }
 
   return (

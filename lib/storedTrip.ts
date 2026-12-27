@@ -1,66 +1,104 @@
-import { z } from "zod";
-import { STYLES, type Style } from "./cost";
-import { isIsoDate, MINUTES_PER_DAY } from "./engine/time";
-import { MAX_TRAVELLERS, MAX_TRIP_DAYS } from "./parseQuery";
-import { VIBES, type Trip, type TripDay } from "./types";
+import type { Place, Trip, TripDay, Vibe, VersionSummary } from "./types";
 
-// The shape of a trip in the database. Google's terms allow place IDs to be stored, but not names, ratings, hours or
-// photos, so an entry holds an ID and the traveller's own data. Unknown fields are dropped when a trip is checked.
+// How trips and saved places are kept, in the browser and in the database. Google's terms allow place IDs to be stored,
+// but not names, ratings, hours or photos. So an entry holds an ID and the traveller's own data, and the details are
+// looked up when a trip is opened.
 
-export const placeIdSchema = z.string().regex(/^[\w-]{1,300}$/);
-const minutes = z.number().int().min(0).max(MINUTES_PER_DAY);
+export const PLACE_ID = /^[\w-]{1,300}$/;
 
-const entrySchema = z.object({
-  id: z.uuid(),
-  placeId: placeIdSchema,
+export interface PlaceRef {
+  placeId: string;
   /** The search that found the place, which is ours and not Google's. */
-  vibe: z.enum(VIBES),
-  start: z.number().int().min(0),
-  dur: minutes,
-  travel: z.number().int().min(0),
-  lockedAt: minutes.optional(),
-  booking: z.string().max(80).optional(),
-  notes: z.string().max(1000).optional(),
-  done: z.boolean().optional(),
-  reportedClosed: z.boolean().optional(),
-});
-const daySchema = z.object({
-  date: z.string().refine(isIsoDate),
-  entries: z.array(entrySchema).max(30),
+  vibe: Vibe;
+}
+export interface SavedPlace extends PlaceRef {
+  /** The destination it was found under. */
+  where: string;
+}
+
+export interface StoredEntry extends PlaceRef {
+  id: string;
+  start: number;
+  dur: number;
+  travel: number;
+  lockedAt?: number;
+  booking?: string;
+  notes?: string;
+  done?: boolean;
+  reportedClosed?: boolean;
+}
+export interface StoredDay {
+  date: string;
+  entries: StoredEntry[];
+}
+export interface StoredTrip extends Omit<
+  Trip,
+  "id" | "rev" | "updatedAt" | "versions" | "days"
+> {
+  days: StoredDay[];
+}
+
+export interface TripListing extends StoredTrip {
+  id: string;
+  rev: number;
+  updatedAt: string;
+}
+export interface SavedTrip extends TripListing {
+  /** Newest first. */
+  versions: VersionSummary[];
+}
+
+export interface StoredVersion extends VersionSummary {
+  days: StoredDay[];
+}
+/** A trip to add, with any earlier versions it already has. */
+export interface NewTrip {
+  id: string;
+  rev: number;
+  trip: StoredTrip;
+  versions: StoredVersion[];
+}
+export interface TripUpdate {
+  /** The revision the edit started from. */
+  rev: number;
+  trip: StoredTrip;
+  /** Keeps the days being replaced as an earlier version under this label. */
+  versionLabel?: string;
+}
+export interface TripRestore {
+  rev: number;
+  versionRev: number;
+}
+
+/** Older versions are dropped. */
+export const MAX_VERSIONS = 50;
+export const RESTORE_LABEL = "Before restoring an earlier plan";
+
+export const toPlaceRef = ({ id, vibe }: Place): PlaceRef => ({
+  placeId: id,
+  vibe,
 });
 
-export const storedTripSchema = z.object({
-  name: z.string().trim().min(1).max(120),
-  location: z.object({
-    id: z.string().max(60),
-    label: z.string().min(1).max(300),
-    lat: z.number().min(-90).max(90),
-    lng: z.number().min(-180).max(180),
-    country: z.string().max(80),
-  }),
-  radius: z.number().min(1).max(50),
-  style: z.enum(STYLES as [Style, ...Style[]]),
-  pace: z.enum(["relaxed", "balanced", "intensive"]),
-  vibes: z.array(z.enum(VIBES)).max(VIBES.length),
-  wheelchair: z.boolean(),
-  travellers: z.number().int().min(1).max(MAX_TRAVELLERS),
-  budget: z.number().positive().max(10_000_000).optional(),
-  planNotes: z.array(z.string().max(300)).max(20).optional(),
-  days: z.array(daySchema).min(1).max(MAX_TRIP_DAYS),
-});
-
-export type StoredTrip = z.infer<typeof storedTripSchema>;
-export type StoredDay = z.infer<typeof daySchema>;
-
-const toStoredDay = ({ date, entries }: TripDay): StoredDay => ({
+export const toStoredDay = ({
+  date,
+  entries,
+}: Pick<TripDay, "date" | "entries">): StoredDay => ({
   date,
   entries: entries.map(({ place, ...own }) => ({
     ...own,
-    placeId: place.id,
-    vibe: place.vibe,
+    ...toPlaceRef(place),
   })),
 });
 
 /** Leaves out place details and festivals, which are looked up again when the trip is opened. */
-export const toStoredTrip = (trip: Trip): StoredTrip =>
-  storedTripSchema.parse({ ...trip, days: trip.days.map(toStoredDay) });
+export function toStoredTrip(trip: Trip): StoredTrip {
+  const { id, rev, updatedAt, versions, days, ...own } = trip;
+  return { ...own, days: days.map(toStoredDay) };
+}
+
+export const toNewTrip = (trip: Trip): NewTrip => ({
+  id: trip.id,
+  rev: trip.rev,
+  trip: toStoredTrip(trip),
+  versions: [],
+});

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import AccountMenu from "./account/AccountMenu";
 
 const LINKS = [
   { href: "/", label: "Discover" },
@@ -29,6 +30,7 @@ export default function Nav() {
           </Link>
         ))}
       </nav>
+      <AccountMenu />
     </header>
   );
 }

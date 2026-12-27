@@ -4,6 +4,16 @@ import { PublicError } from "../errors";
 export const TIMEOUT_MS = 8000;
 const LOGGED_CHARACTERS = 500;
 
+/** The provider answered, but with an error status. */
+export class UpstreamError extends PublicError {
+  constructor(
+    service: string,
+    public upstreamStatus: number,
+  ) {
+    super(`${service} returned an error (${upstreamStatus}).`);
+  }
+}
+
 export interface ProviderResponse<T> {
   body: T;
   /** When the provider sent this. A cached response keeps its original time. */
@@ -30,9 +40,7 @@ export async function requestJson<T>(
       // The reason can name our account, so it goes to the log only.
       const reason = (await response.text()).slice(0, LOGGED_CHARACTERS);
       console.error(`${service} returned ${response.status}: ${reason}`);
-      throw new PublicError(
-        `${service} returned an error (${response.status}).`,
-      );
+      throw new UpstreamError(service, response.status);
     }
     return { body: await response.json(), fetchedAt: sentAt(response) };
   } catch (error) {
