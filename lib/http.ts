@@ -3,6 +3,7 @@ import type { ZodType } from "zod";
 import type { Coordinates } from "./geo";
 import { PublicError } from "./errors";
 import { createRateLimiter, type RateLimit } from "./rateLimit";
+import { reportError } from "./server/report";
 
 /** The number in a query parameter. A missing or blank one is invalid, not zero. */
 export function numberParam(
@@ -23,14 +24,14 @@ export const coordinateParams = (req: NextRequest): Coordinates => ({
   lng: numberParam(req, "lng", -180, 180),
 });
 
-/** Public errors carry a message that is safe to show. Anything else is logged and hidden. */
+/** Public errors carry a message that is safe to show. Anything else is reported and hidden. */
 function errorResponse(error: unknown) {
   if (error instanceof PublicError)
     return NextResponse.json(
       { error: error.message },
       { status: error.status },
     );
-  console.error(error);
+  reportError(error);
   return NextResponse.json(
     { error: "Unexpected server error" },
     { status: 500 },
