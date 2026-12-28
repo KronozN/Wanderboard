@@ -46,3 +46,19 @@ Read from each provider's own pages on 27 December 2026. This is a working summa
 - Event details may be stored only for a reasonable period, and must be removed within 24 hours if the owner asks. Trips don't store them: they are looked up when a trip is opened.
 - A privacy policy that explains data collection is required. Ours is a draft: `docs/privacy-policy-draft.md`.
 - The default allowance is 5,000 requests a day and 5 a second.
+
+## Transport alerts
+Read on 28 December 2026.
+
+| Source | Licence | State |
+|---|---|---|
+| [Translink, Queensland](https://translink.com.au/about-translink/open-data) | CC BY 4.0 | In use |
+| [Transport Victoria](https://opendata.transport.vic.gov.au/dataset/gtfs-realtime) | CC BY 4.0 | Built, needs a key |
+| [Transport for NSW](https://opendata.transport.nsw.gov.au/datalicence) | CC BY 4.0 | Not built: needs a key, to see how its alerts name lines |
+
+- CC BY 4.0 allows commercial use with credit. The trip page shows it.
+- `data/transit/` is made from the same operators' timetables, under the same licence.
+
+**Not used**
+- NSW National Parks alerts: no licence found, and the feed had not been rebuilt for two months.
+- Bureau of Meteorology warnings: need permission or a paid licence for commercial use.

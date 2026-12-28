@@ -1,3 +1,4 @@
+import type { DisruptionSearch } from "../disruption";
 import type { Coordinates } from "../geo";
 import type { PlaceDetails } from "../placeDetails";
 import type { Leg, Route } from "../route";
@@ -27,4 +28,9 @@ export interface RoutesProvider {
   name: string;
   /** null when there is no way to get there. */
   route(leg: Leg): Promise<Route | null>;
+}
+export interface DisruptionsProvider {
+  name: string;
+  /** Problems on public transport around a point. No sources means the area isn't covered. */
+  near(where: Coordinates): Promise<DisruptionSearch>;
 }

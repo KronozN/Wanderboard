@@ -1,5 +1,6 @@
 import type { Coordinates } from "./geo";
 import type { PlaceDetails } from "./placeDetails";
+import type { DisruptionSearch } from "./disruption";
 import type { Leg, RouteResult } from "./route";
 import type { EventSearch, Forecast, Location, PlaceSearch } from "./types";
 
@@ -114,3 +115,11 @@ export async function fetchRoutes(legs: Leg[]): Promise<RouteResult[]> {
   );
   return results;
 }
+
+export const fetchDisruptions = (
+  { lat, lng }: Coordinates,
+  signal?: AbortSignal,
+) =>
+  requestJSON<DisruptionSearch>(`/api/disruptions?lat=${lat}&lng=${lng}`, {
+    signal,
+  });

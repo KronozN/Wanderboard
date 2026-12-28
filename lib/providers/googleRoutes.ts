@@ -1,26 +1,63 @@
+import type { Ride } from "../disruption";
+import { isCoordinates } from "../geo";
 import type { Leg, Route } from "../route";
 import { googleKey } from "./googleKey";
 import { requestJson } from "./request";
 import type { RoutesProvider } from "./types";
 
 const URL = "https://routes.googleapis.com/directions/v2:computeRoutes";
-const FIELD_MASK = "routes.duration,routes.legs.steps.travelMode";
+const TRANSIT_DETAILS = "routes.legs.steps.transitDetails";
+const FIELD_MASK = [
+  "routes.duration",
+  "routes.legs.steps.travelMode",
+  `${TRANSIT_DETAILS}.transitLine.name`,
+  `${TRANSIT_DETAILS}.transitLine.nameShort`,
+  `${TRANSIT_DETAILS}.stopDetails.departureStop.location`,
+  `${TRANSIT_DETAILS}.stopDetails.arrivalStop.location`,
+].join();
 const TRAVEL_MODES: Record<Route["mode"], string> = {
   walk: "WALK",
   transit: "TRANSIT",
   drive: "DRIVE",
 };
 
+interface GoogleStop {
+  location?: { latLng?: { latitude?: number; longitude?: number } };
+}
+interface GoogleStep {
+  travelMode?: string;
+  transitDetails?: {
+    transitLine?: { name?: string; nameShort?: string };
+    stopDetails?: { departureStop?: GoogleStop; arrivalStop?: GoogleStop };
+  };
+}
 interface GoogleRoute {
   /** Such as "754s". */
   duration?: string;
-  legs?: { steps?: { travelMode?: string }[] }[];
+  legs?: { steps?: GoogleStep[] }[];
 }
 
-const usesTransit = ({ legs = [] }: GoogleRoute) =>
-  legs.some(({ steps = [] }) =>
-    steps.some((step) => step.travelMode === TRAVEL_MODES.transit),
+function toRide({ transitDetails = {} }: GoogleStep): Ride {
+  const { transitLine = {}, stopDetails = {} } = transitDetails;
+  const positions = [stopDetails.departureStop, stopDetails.arrivalStop].map(
+    (stop) => ({
+      lat: stop?.location?.latLng?.latitude,
+      lng: stop?.location?.latLng?.longitude,
+    }),
   );
+  return {
+    line: [transitLine.nameShort, transitLine.name].flatMap(
+      (name) => name || [],
+    ),
+    stops: positions.filter(isCoordinates),
+  };
+}
+
+const ridesOn = ({ legs = [] }: GoogleRoute): Ride[] =>
+  legs
+    .flatMap(({ steps = [] }) => steps)
+    .filter(({ travelMode }) => travelMode === TRAVEL_MODES.transit)
+    .map(toRide);
 
 async function findRoute(
   { from, to, departure }: Leg,
@@ -49,9 +86,12 @@ async function findRoute(
   const route = body.routes?.[0];
   const seconds = parseFloat(route?.duration ?? "");
   if (!route || Number.isNaN(seconds)) return null;
+  const minutes = Math.ceil(seconds / 60);
+  if (mode !== "transit") return { mode, minutes };
+
+  const rides = ridesOn(route);
   // Without a service Google answers with a long walk, which nobody asked for.
-  if (mode === "transit" && !usesTransit(route)) return null;
-  return { mode, minutes: Math.ceil(seconds / 60) };
+  return rides.length ? { mode, minutes, rides } : null;
 }
 
 export const googleRoutes: RoutesProvider = {

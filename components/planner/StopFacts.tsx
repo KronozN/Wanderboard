@@ -21,11 +21,13 @@ function describeCost(place: Place, style: Style): string {
 
 interface Props {
   place: Place;
+  /** The official page for park closures, for places in nature. */
+  parkAlerts?: string;
   style: Style;
 }
 
 /** Where each detail of a stop comes from, and how far to trust it. */
-export default function StopFacts({ place, style }: Props) {
+export default function StopFacts({ place, style, parkAlerts }: Props) {
   const { hours, exposure, visitMins, reviews, fetchedAt } = place;
   return (
     <details className="facts">
@@ -43,6 +45,14 @@ export default function StopFacts({ place, style }: Props) {
         <li>Visits usually take about {duration(visitMins)}, our estimate.</li>
         <li>{SETTINGS[exposure]}</li>
         <li>Rated on Google, from {formatNumber(reviews)} reviews.</li>
+        {parkAlerts && (
+          <li>
+            We can't check for fire bans or park closures.{" "}
+            <a href={parkAlerts} target="_blank" rel="noreferrer">
+              See the official park alerts
+            </a>
+          </li>
+        )}
       </ul>
     </details>
   );

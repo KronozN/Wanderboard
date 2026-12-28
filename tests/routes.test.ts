@@ -107,13 +107,51 @@ describe("the routes API", () => {
 
   it("finds public transport, leaving when the traveller does", async () => {
     google({ TRANSIT: route("754s", "WALK", "TRANSIT") });
-    expect(await resultFor()).toEqual({ mode: "transit", minutes: 13 });
+    expect(await resultFor()).toEqual({
+      mode: "transit",
+      minutes: 13,
+      rides: [{ line: [], stops: [] }],
+    });
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
       origin: { placeId: "a" },
       destination: { placeId: "b" },
       travelMode: "TRANSIT",
       departureTime: leg.departure,
     });
+  });
+  it("keeps the line, and where to get on and off", async () => {
+    const at = (latitude: number, longitude: number) => ({
+      location: { latLng: { latitude, longitude } },
+    });
+    const ride = {
+      travelMode: "TRANSIT",
+      transitDetails: {
+        transitLine: { nameShort: "T1", name: "North Shore Line" },
+        stopDetails: {
+          departureStop: at(-33.8, 151.1),
+          arrivalStop: at(-33.9, 151.2),
+        },
+      },
+    };
+    google({
+      TRANSIT: {
+        routes: [
+          {
+            duration: "60s",
+            legs: [{ steps: [{ travelMode: "WALK" }, ride] }],
+          },
+        ],
+      },
+    });
+    expect((await resultFor()).rides).toEqual([
+      {
+        line: ["T1", "North Shore Line"],
+        stops: [
+          { lat: -33.8, lng: 151.1 },
+          { lat: -33.9, lng: 151.2 },
+        ],
+      },
+    ]);
   });
   it.each([
     ["nothing", undefined],

@@ -19,6 +19,15 @@ export const formatDateTime = (iso: string) =>
     timeStyle: "short",
   });
 
+/** "Mon, 4 Jan". The time zone is that of the place, not the reader. */
+export const formatDay = (iso: string, timeZone?: string) =>
+  new Date(iso).toLocaleDateString(LOCALE, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone,
+  });
+
 export function timeAgo(iso: string): string {
   const hours = Math.floor(
     (Date.now() - new Date(iso).getTime()) / MS_PER_HOUR,
