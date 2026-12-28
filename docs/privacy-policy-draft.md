@@ -21,10 +21,10 @@ Wanderboard helps you plan trips. It is run by `[legal business name]`, `[addres
 | What | Why | How long |
 |---|---|---|
 | Email address | To sign you in | Until you delete your account |
-| Name, profile picture address and sign-in tokens from Google, if you sign in with Google. Tokens that give access to Google are encrypted | To sign you in | Until you delete your account |
+| Name, profile picture address and access tokens from Google, if you sign in with Google. The tokens are encrypted | To sign you in | Until you delete your account |
 | Trips: destination, dates, number of people, budget, pace, interests, wheelchair access, stops, times, your notes and bookings, and up to 50 earlier versions | To show your trips, and let you undo changes | Until you delete the trip or your account |
 | Saved places | To show them to you | Until you remove them or delete your account |
-| For each sign-in: time, IP address and type of browser | To keep you signed in and protect your account | Until you sign out or delete your account |
+| For each sign-in: time, IP address and type of browser | To keep you signed in and protect your account | Until you sign out or delete your account. Otherwise it expires 7 days after you last used Wanderboard, and is removed the next time anyone signs in |
 | Unused sign-in links | To sign you in | They stop working after 10 minutes and are cleared regularly |
 
 Please don't put sensitive details, such as passport or card numbers, in your notes.
@@ -89,7 +89,3 @@ We will post changes here and update the date. If a change matters to you, we wi
 - [ ] Whether the visitor statistics, and photos loaded straight from Google, need consent in the launch countries
 - [ ] Data processing agreements with each company in the table
 - [ ] Terms of use. Google requires public terms as well as this policy, and both must incorporate Google's ([policies](https://developers.google.com/maps/documentation/places/web-service/policies))
-
-**Know about**
-- Expired sign-ins, with their IP address, are only removed when the account is deleted. Removing them after a set time would let us promise a shorter period in the table above.
-- With Google sign-in, the identity token is stored unencrypted. It expires after an hour and repeats the name and email address. The app doesn't need to keep it.

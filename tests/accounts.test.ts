@@ -148,6 +148,48 @@ const cookieFrom = (response: Response) =>
 const signIn = async (email: string) =>
   cookieFrom(await authRoute.GET(request(await requestLink(email))));
 
+/** What the fake Google answers when a sign-in is completed. */
+let googleTokens: Record<string, unknown>;
+
+async function signInWithGoogle(email: string): Promise<string> {
+  const start = await authRoute.POST(
+    request("/api/auth/sign-in/social", {
+      method: "POST",
+      body: { provider: "google", callbackURL: "/trips" },
+    }),
+  );
+  const { searchParams } = new URL((await start.json()).url);
+  const encode = (part: unknown) =>
+    Buffer.from(JSON.stringify(part)).toString("base64url");
+  const claims = {
+    iss: "https://accounts.google.com",
+    aud: "test-client",
+    sub: `google-${email}`,
+    exp: Math.floor(Date.now() / 1000) + 3600,
+    nonce: searchParams.get("nonce"),
+    name: "Gia",
+    email,
+    email_verified: true,
+  };
+  googleTokens = {
+    access_token: "readable-access-token",
+    id_token: `${encode({ alg: "RS256" })}.${encode(claims)}.signature`,
+    expires_in: 3600,
+    token_type: "Bearer",
+  };
+  const query = new URLSearchParams({
+    code: "code",
+    state: searchParams.get("state")!,
+  });
+  return cookieFrom(
+    await authRoute.GET(
+      request(`/api/auth/callback/google?${query}`, {
+        cookie: cookieFrom(start),
+      }),
+    ),
+  );
+}
+
 let ana: string;
 let ben: string;
 
@@ -159,14 +201,20 @@ beforeAll(async () => {
   );
   vi.stubEnv("RESEND_API_KEY", "test");
   vi.stubEnv("EMAIL_FROM", "Wanderboard <hello@example.test>");
-  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
-    if (url !== "https://api.resend.com/emails") throw new Error(url);
+  vi.stubEnv("GOOGLE_CLIENT_ID", "test-client");
+  vi.stubEnv("GOOGLE_CLIENT_SECRET", "test");
+  vi.stubGlobal("fetch", async (url: string | URL, init: RequestInit) => {
+    if (String(url) === "https://oauth2.googleapis.com/token")
+      return Response.json(googleTokens);
+    if (url !== "https://api.resend.com/emails") throw new Error(String(url));
     sentEmails.push(JSON.parse(String(init.body)));
     return new Response("{}");
   });
   await migrate(db, { migrationsFolder: "drizzle" });
   ana = await signIn("ana@example.test");
   ben = await signIn("ben@example.test");
+  // Set up by now, but not offered unless a test says so.
+  vi.stubEnv("GOOGLE_CLIENT_ID", "");
 }, 30_000);
 
 let id: string;
@@ -206,6 +254,34 @@ describe("signing in", () => {
     const rows = await db.select().from(schema.verification);
     expect(rows.length).toBeGreaterThan(0);
     expect(JSON.stringify(rows)).not.toContain(token);
+  });
+});
+
+describe("what a sign-in leaves behind", () => {
+  it("never keeps Google's identity token, on the first sign-in or later ones", async () => {
+    const email = "gia@example.test";
+    for (const _attempt of ["first", "later"]) {
+      expect((await list(await signInWithGoogle(email))).status).toBe(200);
+      const accounts = await db.select().from(schema.account);
+      expect(accounts).toHaveLength(1);
+      expect(accounts[0].idToken).toBeNull();
+      expect(accounts[0].accessToken).toBeTruthy();
+      expect(accounts[0].accessToken).not.toContain("readable");
+    }
+  });
+  it("removes expired sign-ins, anyone's, at the next sign-in", async () => {
+    const expired = await signIn("expired@example.test");
+    await db.execute(
+      sql`update session set expires_at = now() - interval '1 minute'
+          where user_id = (select id from "user" where email = 'expired@example.test')`,
+    );
+    await signIn("next@example.test");
+    const { rows } = await db.execute(
+      sql`select 1 from session where expires_at < now()`,
+    );
+    expect(rows).toEqual([]);
+    expect((await list(expired)).status).toBe(401);
+    expect((await list(ana)).status).toBe(200);
   });
 });
 

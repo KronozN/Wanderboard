@@ -6,6 +6,7 @@ import { PublicError } from "../errors";
 import { getDb } from "./db";
 import { sendSignInEmail } from "./email";
 import { requiredEnv } from "./env";
+import { deleteExpiredSessions } from "./expiredSessions";
 import { deletePendingLinks } from "./pendingLinks";
 import { reportError } from "./report";
 import * as schema from "./schema";
@@ -35,6 +36,9 @@ const isExpected = (error: unknown) =>
     ? error.status !== "INTERNAL_SERVER_ERROR"
     : error instanceof PublicError;
 
+/** Google's identity token repeats the name and address, and is only needed during the sign-in itself. */
+const withoutIdToken = async () => ({ data: { idToken: null } });
+
 const createAuth = () =>
   betterAuth({
     appName: "Wanderboard",
@@ -49,6 +53,13 @@ const createAuth = () =>
     // In the database, so that every server instance shares the counts.
     rateLimit: { storage: "database" },
     account: { encryptOAuthTokens: true },
+    databaseHooks: {
+      account: {
+        create: { before: withoutIdToken },
+        update: { before: withoutIdToken },
+      },
+      session: { create: { after: deleteExpiredSessions } },
+    },
     onAPIError: {
       // Better Auth answers these itself, so apiRoute never sees them.
       onError: (error) => {
