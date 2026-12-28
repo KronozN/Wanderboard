@@ -233,6 +233,7 @@ describe("signing in", () => {
     expect(await account(ana)).toEqual({
       available: true,
       google: false,
+      alerts: false,
       user: { email: "ana@example.test" },
     });
     expect((await account()).user).toBeNull();

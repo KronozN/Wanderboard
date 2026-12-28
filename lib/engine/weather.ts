@@ -13,7 +13,10 @@ export const isSevere = (hour: HourWeather) =>
   (hour.code >= SEVERE.thunderstormCode && hour.prob >= SEVERE.prob);
 
 /** The forecast hours that overlap a visit. */
-export const hoursDuring = (hours: HourWeather[], entry: Entry) =>
+export const hoursDuring = (
+  hours: HourWeather[],
+  entry: Pick<Entry, "start" | "dur">,
+) =>
   hours.filter(
     (hour) =>
       hour.h * 60 < entry.start + entry.dur && (hour.h + 1) * 60 > entry.start,

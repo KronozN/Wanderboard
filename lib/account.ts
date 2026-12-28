@@ -5,11 +5,14 @@ export interface Account {
   available: boolean;
   /** Whether signing in with Google is offered. */
   google: boolean;
+  /** Whether trips are checked in the background, so that emails can be offered. */
+  alerts: boolean;
   user: { email: string } | null;
 }
 export const NO_ACCOUNT: Account = {
   available: false,
   google: false,
+  alerts: false,
   user: null,
 };
 
@@ -40,6 +43,18 @@ export async function signOut(): Promise<void> {
   await requestJSON("/api/auth/sign-out", { method: "POST", body: {} });
   // A full load clears everything the page still holds about the account.
   window.location.assign("/");
+}
+
+const alertsUrl = (tripId: string) => `/api/trips/${tripId}/alerts`;
+
+export const fetchTripAlerts = async (tripId: string) =>
+  (await requestJSON<{ on: boolean }>(alertsUrl(tripId))).on;
+
+export async function setTripAlerts(
+  tripId: string,
+  on: boolean,
+): Promise<void> {
+  await requestJSON(alertsUrl(tripId), { method: "PUT", body: { on } });
 }
 
 const SIGN_IN_AGAIN =

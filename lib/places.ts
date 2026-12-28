@@ -1,6 +1,6 @@
 import { fetchPlaceDetails, fetchPlaces } from "./client";
 import type { Coordinates } from "./geo";
-import { PLACES_PER_REQUEST } from "./placeDetails";
+import { gonePlace, PLACES_PER_REQUEST } from "./placeDetails";
 import type { PlaceRef } from "./storedTrip";
 import type { Place, PlaceSearch } from "./types";
 
@@ -44,26 +44,6 @@ export async function searchNearby(
   if (!search.warnings.length) searches.set(key, { search, at: Date.now() });
   return search;
 }
-
-/** Stands in for a place Google no longer has, so that it is flagged and can be swapped. */
-const gonePlace = (
-  { placeId, vibe }: PlaceRef,
-  position: Coordinates,
-): Place => ({
-  id: placeId,
-  name: "A place Google no longer lists",
-  vibe,
-  rating: 0,
-  reviews: 0,
-  ratingSource: "stars",
-  blurb: "",
-  lat: position.lat,
-  lng: position.lng,
-  exposure: "unknown",
-  visitMins: 60,
-  closed: true,
-  fetchedAt: new Date().toISOString(),
-});
 
 const NOWHERE = { lat: 0, lng: 0 };
 

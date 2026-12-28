@@ -23,6 +23,7 @@ Wanderboard helps you plan trips. It is run by `[legal business name]`, `[addres
 | Email address | To sign you in | Until you delete your account |
 | Name, profile picture address and access tokens from Google, if you sign in with Google. The tokens are encrypted | To sign you in | Until you delete your account |
 | Trips: destination, dates, number of people, budget, pace, interests, wheelchair access, stops, times, your notes and bookings, and up to 50 earlier versions | To show your trips, and let you undo changes | Until you delete the trip or your account |
+| Trips you turned on email alerts for, when we last checked them, and which problems we told you about | To email you about bad weather or closures, once each | Until you turn alerts off, or delete the trip or your account |
 | Saved places | To show them to you | Until you remove them or delete your account |
 | For each sign-in: time, IP address and type of browser | To keep you signed in and protect your account | Until you sign out or delete your account. Otherwise it expires 7 days after you last used Wanderboard, and is removed the next time anyone signs in |
 | Unused sign-in links | To sign you in | They stop working after 10 minutes and are cleared regularly |
@@ -41,7 +42,7 @@ We use these companies to run Wanderboard:
 |---|---|---|
 | Vercel | Your IP address and requests, as our web host. It also counts page views and page speed, without cookies | Hosting and statistics |
 | `[Neon]` | Everything stored in your account | Database |
-| Resend | Your email address and sign-in link | Sending sign-in emails |
+| Resend | Your email address and sign-in link. If you turn on email alerts, also the trip's name, and the day and time of affected stops | Sending emails |
 | Sentry | Technical details of errors. We leave out your identity, IP address, searches and trip contents | Finding and fixing faults |
 | Google | Destinations, the places in your trips and when you travel between them, sent by our server without your name. Place photos load straight from Google, so it also receives your IP address. If you sign in with Google, it knows you use Wanderboard | Place details, routes, photos and sign-in |
 | `[Photon host]` | The destination you search for, sent by our server | Finding destinations |

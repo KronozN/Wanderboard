@@ -18,6 +18,7 @@ export const GET = apiRoute(LIMIT, async (req) => {
   const account: Account = {
     available: true,
     google: googleAvailable(),
+    alerts: !!process.env.CRON_SECRET,
     user: session && { email: session.user.email },
   };
   const response = NextResponse.json(account, { headers: PRIVATE });

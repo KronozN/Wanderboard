@@ -17,6 +17,7 @@ pnpm test && pnpm typecheck
 - `lib/routes.ts` looks up real travel times when a trip is opened: on foot for short legs, by public transport for longer ones, and by car where there is none. They are kept in memory for up to an hour and never stored. Plans are built with our own estimate, because checking every order of stops would cost too much.
 - `lib/engine/retime.ts` suggests new start times when a real route takes longer than the plan allows. The traveller accepts them for each day.
 - `lib/engine/confidence.ts` decides how far to trust place details and forecasts, and when they are too old. Every stop shows where its details come from.
+- `lib/server/tripCheck.ts` checks trips in the background and emails their owners. See Email alerts below.
 - `lib/rateLimit.ts` limits API requests per visitor and in total. Each route sets its own limits.
 - `hooks/` holds state and data loading for the screens. `components/discover/`, `components/autoplan/` and `components/planner/` hold the parts of each screen.
 - `lib/backend.ts` describes where trips are kept. `lib/localBackend.ts` keeps them in this browser, and `lib/accountBackend.ts` in the account of a signed-in traveller. `components/LibraryProvider.tsx` picks one. Both check the revision, so two tabs or devices can't overwrite each other.
@@ -30,6 +31,15 @@ pnpm test && pnpm typecheck
 Backups still hold a deleted account until they expire, and a restore brings it back. `docs/backup-policy.md` sets how long they are kept and how to restore safely.
 
 Tests need none of this: they run Postgres in process.
+
+## Email alerts (optional, needs accounts)
+A signed-in traveller can turn on emails for a trip. Once a day, `/api/cron/check-trips` checks the weather for the next 7 days, and each stop's opening hours 7, 3 and 1 days before the visit. Each problem is emailed once, and the plan never changes.
+
+1. Set `CRON_SECRET`. The option stays hidden without it.
+2. Run `pnpm db:migrate`.
+3. On Vercel, `vercel.json` runs the check at 06:00 UTC, on the production deployment only. Elsewhere, run `curl -H "Authorization: Bearer $CRON_SECRET" https://your-address/api/cron/check-trips` once a day from your own scheduler.
+
+Each stop costs 3 billed Google lookups, plus one on other days when bad weather is forecast during the visit. Emails leave out place names, because Google's terms limit passing its content on.
 
 ## Monitoring (optional)
 1. Create a Next.js project on [Sentry](https://sentry.io) and set the values in the last section of `.env.example`. The region where Sentry keeps the data is chosen when the organisation is created and can't be changed later.
@@ -50,7 +60,7 @@ Tests need none of this: they run Postgres in process.
 - Costs and visit lengths are estimates.
 - Hours are for a regular week, not public holidays.
 - Places we can't tell are indoors or outdoors get no rain warning. The stop says so.
-- Forecasts reach about 16 days, get less certain after three, and are checked when a trip is opened, not in the background.
+- Forecasts reach about 16 days, get less certain after three, and are checked when a trip is opened. Background checks need an account, run once a day, and skip the day itself.
 - Budgets and costs are in US dollars. Flights are not included.
 - Festivals in `data/festivals.json` have approximate dates and are labelled unconfirmed. Ticketmaster is strongest in the US and Europe.
 - Rate limits are counted in each server process, so on Vercel or with several containers the real limit is higher. They identify visitors by the last `X-Forwarded-For` address, so run Docker behind a proxy that sets it. Set a daily quota on the Google key as well.
