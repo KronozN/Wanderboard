@@ -1,21 +1,16 @@
-# Security Policy
+# Security policy
 
-## Supported Versions
+## Reporting a vulnerability
+Please report it privately: open the [Security tab](https://github.com/KronozN/Wanderboard/security) and choose **Report a vulnerability**. Don't open a public issue or pull request for it.
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+It helps to include:
+- what an attacker could do
+- the steps to reproduce it, with the page or API route
+- the commit or date you tested
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+Only use accounts and trips of your own when testing, and never include real keys or other people's data.
 
-## Reporting a Vulnerability
+We reply in the same private report, and publish an advisory there if users need to act.
 
-Use this section to tell people how to report a vulnerability.
-
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+## Supported versions
+Only the latest version on `main` gets security fixes.
