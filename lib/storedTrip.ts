@@ -2,7 +2,7 @@ import type { Place, Trip, TripDay, Vibe, VersionSummary } from "./types";
 
 // How trips and saved places are kept, in the browser and in the database. Google's terms allow place IDs to be stored,
 // but not names, ratings, hours or photos. So an entry holds an ID and the traveller's own data, and the details are
-// looked up when a trip is opened.
+// looked up when a trip is opened. Travel times are left out for the same reason.
 
 export const PLACE_ID = /^[\w-]{1,300}$/;
 
@@ -20,7 +20,6 @@ export interface StoredEntry extends PlaceRef {
   id: string;
   start: number;
   dur: number;
-  travel: number;
   lockedAt?: number;
   booking?: string;
   notes?: string;
@@ -84,7 +83,7 @@ export const toStoredDay = ({
   entries,
 }: Pick<TripDay, "date" | "entries">): StoredDay => ({
   date,
-  entries: entries.map(({ place, ...own }) => ({
+  entries: entries.map(({ place, travel, ...own }) => ({
     ...own,
     ...toPlaceRef(place),
   })),

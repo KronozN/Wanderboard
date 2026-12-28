@@ -2,6 +2,8 @@ import { ENTRY_DRAG, entryDropTarget, startDrag } from "@/lib/drag";
 import type { Issue } from "@/lib/engine/schedule";
 import { hhmm } from "@/lib/engine/time";
 import type { Entry, Place } from "@/lib/types";
+import type { RouteResult } from "@/lib/route";
+import Hop from "./Hop";
 import StopEditor, { type StopEditorProps } from "./StopEditor";
 
 function describe({ vibe, exposure, address }: Place): string {
@@ -12,6 +14,8 @@ function describe({ vibe, exposure, address }: Place): string {
 interface Props extends StopEditorProps {
   entry: Entry;
   issues: Issue[];
+  /** From the stop before this one. */
+  route?: RouteResult;
   isFirst: boolean;
   isLast: boolean;
   onShift: (offset: number) => void;
@@ -21,6 +25,7 @@ interface Props extends StopEditorProps {
 
 export default function StopCard({
   issues,
+  route,
   isFirst,
   isLast,
   onShift,
@@ -32,7 +37,7 @@ export default function StopCard({
   const isLocked = entry.lockedAt !== undefined;
   return (
     <li className={entry.done ? "done" : ""} {...entryDropTarget(onDropEntry)}>
-      {!isFirst && <p className="hop">about {entry.travel} min to get there</p>}
+      {!isFirst && <Hop route={route} estimate={entry.travel} />}
       <article>
         <div
           className="stop-head"

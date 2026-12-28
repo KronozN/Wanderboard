@@ -1,5 +1,6 @@
 import type { Coordinates } from "./geo";
 import type { PlaceDetails } from "./placeDetails";
+import type { Leg, RouteResult } from "./route";
 import type { EventSearch, Forecast, Location, PlaceSearch } from "./types";
 
 /** The server's own message, with its HTTP status. */
@@ -104,3 +105,12 @@ export const fetchForecast = (where: Coordinates, signal?: AbortSignal) =>
   requestJSON<Forecast>(`/api/weather?${new URLSearchParams(near(where))}`, {
     signal,
   });
+
+/** One result for each leg, in the same order. */
+export async function fetchRoutes(legs: Leg[]): Promise<RouteResult[]> {
+  const { results } = await requestJSON<{ results: RouteResult[] }>(
+    "/api/routes",
+    { method: "POST", body: { legs } },
+  );
+  return results;
+}

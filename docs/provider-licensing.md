@@ -17,6 +17,14 @@ Read from each provider's own pages on 27 December 2026. This is a working summa
 - Results can be shown without a map, but not with another company's map. The route sketch is not a map.
 - "Google Maps" must be credited wherever details appear, and photo authors must be named. Both are done. Google prefers its logo where there is room.
 
+### Routes API
+[Policies](https://developers.google.com/maps/documentation/routes/policies), read on 28 December 2026
+
+- Travel times can't be stored, so saved trips hold only start times. Those the traveller accepts can be based on Google's times: ask a lawyer whether that is fine.
+- Results can be shown without a map, but not with another company's map. "Google Maps" must be credited, and walking routes need a warning. Both are done.
+- Positions from Google Places shouldn't be sent to another company's routing service: the terms forbid using them outside Google's services.
+- Each leg is a billed request, and two where there is no public transport.
+
 ## Open-Meteo
 [Terms](https://open-meteo.com/en/terms), [pricing](https://open-meteo.com/en/pricing), [licence](https://open-meteo.com/en/licence)
 

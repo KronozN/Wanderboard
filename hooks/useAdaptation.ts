@@ -8,12 +8,14 @@ import {
   type Picks,
   type Proposal,
 } from "@/lib/engine/adapt";
+import type { TravelTime } from "@/lib/engine/schedule";
 import type { Forecast, PlaceSearch, Trip } from "@/lib/types";
 
 interface AdaptationInput {
   trip: Trip;
   forecast: Forecast | null;
   today: string;
+  travel: TravelTime;
   loadPlaces: () => Promise<PlaceSearch>;
   save: (trip: Trip, versionLabel: string) => void;
 }
@@ -23,6 +25,7 @@ export function useAdaptation({
   trip,
   forecast,
   today,
+  travel,
   loadPlaces,
   save,
 }: AdaptationInput) {
@@ -48,7 +51,7 @@ export function useAdaptation({
         "Google Places",
       ];
       const nearby = await loadPlaces();
-      setProposal(propose(trip, affected, nearby.places, sources));
+      setProposal(propose(trip, affected, nearby.places, sources, travel));
       setWarnings(nearby.warnings);
     } catch (e) {
       setError(`Couldn't look for alternatives. ${errorMessage(e)}`);
@@ -63,7 +66,7 @@ export function useAdaptation({
 
   function apply(picks: Picks) {
     if (!proposal) return;
-    const result = applyProposal(trip, proposal, picks);
+    const result = applyProposal(trip, proposal, picks, travel);
     if (!result.ok) setError(result.error);
     else {
       save(result.trip, result.versionLabel);

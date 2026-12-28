@@ -3,6 +3,8 @@ import { dayCost } from "@/lib/cost";
 import { dayColor } from "@/lib/dayColor";
 import { dayIssues } from "@/lib/engine/schedule";
 import { dateLabel } from "@/lib/engine/time";
+import type { RouteResult } from "@/lib/route";
+import { legKey } from "@/lib/routes";
 import type { Place, PlaceSearch, Trip } from "@/lib/types";
 import ActivityPicker from "./ActivityPicker";
 import FestivalNote from "./FestivalNote";
@@ -11,6 +13,9 @@ import StopCard from "./StopCard";
 interface Props {
   trip: Trip;
   dayIndex: number;
+  routes: Map<string, RouteResult>;
+  /** While travel times are being looked up, it is too early to say that one is too long. */
+  isCheckingRoutes: boolean;
   editor: TripEditor;
   adding: boolean;
   onAddingChange: (adding: boolean) => void;
@@ -20,6 +25,8 @@ interface Props {
 export default function DayPlan({
   trip,
   dayIndex,
+  routes,
+  isCheckingRoutes,
   editor,
   adding,
   onAddingChange,
@@ -27,7 +34,9 @@ export default function DayPlan({
 }: Props) {
   const day = trip.days[dayIndex];
   const { entries, festivals, date } = day;
-  const issues = dayIssues(entries, date, trip.wheelchair);
+  const issues = dayIssues(entries, date, trip.wheelchair).filter(
+    ({ kind }) => !(isCheckingRoutes && kind === "overlap"),
+  );
   const usedIds = new Set(
     trip.days.flatMap(({ entries }) => entries.map((entry) => entry.place.id)),
   );
@@ -60,6 +69,11 @@ export default function DayPlan({
             key={entry.id}
             entry={entry}
             issues={issues.filter((issue) => issue.entryId === entry.id)}
+            route={
+              i > 0
+                ? routes.get(legKey(entries[i - 1].place, entry.place, date))
+                : undefined
+            }
             isFirst={i === 0}
             isLast={i === entries.length - 1}
             dayIndex={dayIndex}

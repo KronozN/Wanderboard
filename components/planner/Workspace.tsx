@@ -2,8 +2,14 @@ import { useCallback, useState } from "react";
 import PlacesCredit from "@/components/PlacesCredit";
 import { useAdaptation } from "@/hooks/useAdaptation";
 import { useForecast } from "@/hooks/useForecast";
+import { useRoutes } from "@/hooks/useRoutes";
 import type { SaveStatus } from "@/hooks/useTrip";
 import { useTripEditor } from "@/hooks/useTripEditor";
+import {
+  applyRetiming,
+  findRetimings,
+  type Retiming,
+} from "@/lib/engine/retime";
 import { localToday } from "@/lib/engine/time";
 import { searchNearby } from "@/lib/places";
 import type { Trip } from "@/lib/types";
@@ -11,6 +17,8 @@ import AdaptPanel from "./AdaptPanel";
 import DayPlan from "./DayPlan";
 import DayRail from "./DayRail";
 import PlanNotes from "./PlanNotes";
+import RetimePanel from "./RetimePanel";
+import RouteNotes from "./RouteNotes";
 import RouteSketch from "./RouteSketch";
 import TripHeader from "./TripHeader";
 import VersionHistory from "./VersionHistory";
@@ -26,7 +34,7 @@ interface Props {
 }
 
 export default function Workspace({
-  trip,
+  trip: openedTrip,
   warnings,
   saveStatus,
   onSave,
@@ -35,20 +43,35 @@ export default function Workspace({
   const [activeDay, setActiveDay] = useState(0);
   const [adding, setAdding] = useState(false);
   const today = localToday();
-  const { location, radius } = trip;
+  const { location, radius } = openedTrip;
   const loadPlaces = useCallback(
     () => searchNearby({ centre: location, radius }),
     [location, radius],
   );
-  const editor = useTripEditor(trip, onSave);
   const weather = useForecast(location);
+  const { trip, routes, travel, isChecking } = useRoutes({
+    trip: openedTrip,
+    today,
+    isReady: weather.forecast !== null || weather.error !== "",
+    timeZone: weather.forecast?.timeZone,
+  });
+  const editor = useTripEditor(trip, travel, onSave);
   const adaptation = useAdaptation({
     trip,
     forecast: weather.forecast,
     today,
+    travel,
     loadPlaces,
     save: onSave,
   });
+
+  const retimings = isChecking ? [] : findRetimings(trip, travel, today);
+  const daysToCheck = new Set(
+    [...adaptation.affected, ...retimings].map(({ dayIndex }) => dayIndex),
+  );
+
+  const acceptRetiming = (retiming: Retiming) =>
+    onSave(applyRetiming(trip, retiming), "Before allowing more travel time");
 
   function selectDay(index: number) {
     setActiveDay(index);
@@ -67,13 +90,15 @@ export default function Workspace({
         <DayRail
           days={trip.days}
           activeDay={activeDay}
-          affected={adaptation.affected}
+          daysToCheck={daysToCheck}
           onSelect={selectDay}
           onDropEntry={editor.moveEntry}
         />
         <DayPlan
           trip={trip}
           dayIndex={activeDay}
+          routes={routes}
+          isCheckingRoutes={isChecking}
           editor={editor}
           adding={adding}
           onAddingChange={setAdding}
@@ -81,6 +106,7 @@ export default function Workspace({
         />
         <aside className="side">
           <AdaptPanel trip={trip} adaptation={adaptation} />
+          <RetimePanel retimings={retimings} onAccept={acceptRetiming} />
           <PlanNotes notes={[...(trip.planNotes ?? []), ...warnings]} />
           <WeatherSummary
             date={trip.days[activeDay].date}
@@ -91,6 +117,12 @@ export default function Workspace({
           <section>
             <h2>Route</h2>
             <RouteSketch days={trip.days} activeDay={activeDay} />
+            <RouteNotes
+              trip={trip}
+              dayIndex={activeDay}
+              today={today}
+              routes={routes}
+            />
           </section>
           <VersionHistory versions={trip.versions} onRestore={restore} />
         </aside>

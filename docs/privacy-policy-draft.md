@@ -43,7 +43,7 @@ We use these companies to run Wanderboard:
 | `[Neon]` | Everything stored in your account | Database |
 | Resend | Your email address and sign-in link | Sending sign-in emails |
 | Sentry | Technical details of errors. We leave out your identity, IP address, searches and trip contents | Finding and fixing faults |
-| Google | Destinations and the places in your trips, sent by our server without your name. Place photos load straight from Google, so it also receives your IP address. If you sign in with Google, it knows you use Wanderboard | Place details, photos and sign-in |
+| Google | Destinations, the places in your trips and when you travel between them, sent by our server without your name. Place photos load straight from Google, so it also receives your IP address. If you sign in with Google, it knows you use Wanderboard | Place details, routes, photos and sign-in |
 | `[Photon host]` | The destination you search for, sent by our server | Finding destinations |
 | Open-Meteo | The destination's position, sent by our server | Weather |
 | `[Ticketmaster]` | The destination's position and your dates, sent by our server | Festivals and events |
