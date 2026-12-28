@@ -36,6 +36,13 @@ export const dayCost = (day: TripDay, style: Style) =>
 export const tripCost = (days: TripDay[], style: Style) =>
   sumBy(days, (day) => dayCost(day, style));
 
+/** How many stops have a price level from Google. The others use typical prices. */
+export function pricedStops(days: TripDay[]) {
+  const stops = days.flatMap(({ entries }) => entries);
+  const priced = stops.filter(({ place }) => place.priceLevel !== undefined);
+  return { priced: priced.length, total: stops.length };
+}
+
 /** For everyone travelling. */
 export const groupCost = ({ days, style, travellers }: Trip) =>
   tripCost(days, style) * travellers;

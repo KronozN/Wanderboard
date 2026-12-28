@@ -490,10 +490,10 @@ td::first-letter{
     padding:0 0 0 1.5rem;
     border-left:3px solid var(--c)
 }
-.line li{
+.line>li{
     position:relative
 }
-.line li::before{
+.line>li::before{
     content:"";
     position:absolute;
     left:calc(-1.5rem - 9px);
@@ -504,7 +504,7 @@ td::first-letter{
     background:var(--c);
     border:2px solid var(--ink)
 }
-.line li:has(.hop)::before{
+.line>li:has(.hop)::before{
     bottom:calc(100% - 4rem)
 }
 .line article{
@@ -694,4 +694,19 @@ button[aria-pressed=true]:hover:not(:disabled){
     display:flex;
     flex-wrap:wrap;
     gap:.75rem;
+}
+.facts{
+    font-size:.9rem;
+    color:var(--muted)
+}
+.facts summary{
+    cursor:pointer;
+    padding:.35rem 0
+}
+.facts summary::first-letter{
+    text-transform:uppercase
+}
+.facts ul{
+    margin:0 0 .5rem;
+    padding-left:1.1rem
 }

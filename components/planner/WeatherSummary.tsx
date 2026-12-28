@@ -1,3 +1,4 @@
+import { forecastConfidence, type Confidence } from "@/lib/engine/confidence";
 import { hhmm } from "@/lib/engine/time";
 import { isWet } from "@/lib/engine/weather";
 import { timeAgo } from "@/lib/format";
@@ -6,6 +7,12 @@ import type { Forecast } from "@/lib/types";
 /** The hours a traveller is likely to be out. LAST_HOUR runs until 22:00. */
 const FIRST_HOUR = 8;
 const LAST_HOUR = 21;
+
+const RELIABILITY: Record<Confidence, string> = {
+  high: "High confidence: this day is close.",
+  medium: "Medium confidence: this is still a few days away and may change.",
+  low: "Low confidence: this is over a week away and often changes. Check again nearer the day.",
+};
 
 interface Props {
   date: string;
@@ -34,11 +41,13 @@ function summarise({ date, today, forecast, error }: Props): string {
 }
 
 export default function WeatherSummary(props: Props) {
-  const { date, forecast } = props;
+  const { date, today, forecast } = props;
+  const hasForecast = date >= today && !!forecast?.days[date]?.length;
   return (
     <section>
       <h2>Weather</h2>
       <p>{summarise(props)}</p>
+      {hasForecast && <p>{RELIABILITY[forecastConfidence(date, today)]}</p>}
       {forecast?.incompleteDates?.includes(date) && (
         <p>
           Some rain or wind figures are missing for this day, so a problem could

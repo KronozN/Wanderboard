@@ -1,9 +1,11 @@
 import { ENTRY_DRAG, entryDropTarget, startDrag } from "@/lib/drag";
 import type { Issue } from "@/lib/engine/schedule";
 import { hhmm } from "@/lib/engine/time";
+import type { Style } from "@/lib/cost";
 import type { Entry, Place } from "@/lib/types";
 import type { RouteResult } from "@/lib/route";
 import Hop from "./Hop";
+import StopFacts from "./StopFacts";
 import StopEditor, { type StopEditorProps } from "./StopEditor";
 
 function describe({ vibe, exposure, address }: Place): string {
@@ -14,6 +16,7 @@ function describe({ vibe, exposure, address }: Place): string {
 interface Props extends StopEditorProps {
   entry: Entry;
   issues: Issue[];
+  style: Style;
   /** From the stop before this one. */
   route?: RouteResult;
   isFirst: boolean;
@@ -25,6 +28,7 @@ interface Props extends StopEditorProps {
 
 export default function StopCard({
   issues,
+  style,
   route,
   isFirst,
   isLast,
@@ -92,6 +96,7 @@ export default function StopCard({
             Done
           </button>
         </div>
+        <StopFacts place={place} style={style} />
         <StopEditor {...editorProps} />
       </article>
     </li>

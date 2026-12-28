@@ -1,13 +1,16 @@
 import type { Adaptation } from "@/hooks/useAdaptation";
+import { isWeatherTrigger } from "@/lib/engine/adapt";
+import { forecastConfidence } from "@/lib/engine/confidence";
 import type { Trip } from "@/lib/types";
 import ProposalReview from "./ProposalReview";
 
 interface Props {
   trip: Trip;
+  today: string;
   adaptation: Adaptation;
 }
 
-export default function AdaptPanel({ trip, adaptation }: Props) {
+export default function AdaptPanel({ trip, today, adaptation }: Props) {
   const { affected, proposal, warnings, busy, error, check, apply, dismiss } =
     adaptation;
   if (proposal)
@@ -24,6 +27,11 @@ export default function AdaptPanel({ trip, adaptation }: Props) {
     );
   if (!affected.length) return null;
 
+  const isEarlyForecast = affected.some(
+    ({ trigger, dayIndex }) =>
+      isWeatherTrigger(trigger) &&
+      forecastConfidence(trip.days[dayIndex].date, today) === "low",
+  );
   const subject =
     affected.length === 1 ? "One stop needs" : `${affected.length} stops need`;
   return (
@@ -39,6 +47,12 @@ export default function AdaptPanel({ trip, adaptation }: Props) {
           </li>
         ))}
       </ul>
+      {isEarlyForecast && (
+        <p>
+          Forecasts more than a week ahead often change, so you may want to wait
+          before swapping.
+        </p>
+      )}
       <button className="go" onClick={check} disabled={busy}>
         {busy ? "Looking nearby…" : "Suggest alternatives"}
       </button>

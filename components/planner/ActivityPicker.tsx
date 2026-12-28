@@ -70,6 +70,7 @@ export default function ActivityPicker({
               <span>
                 {place.vibe}, {place.rating.toFixed(1)}, about{" "}
                 {duration(place.visitMins)}
+                {!place.hours && ", hours not published"}
                 {wheelchair &&
                   !place.wheelchair &&
                   `, ${describeAccess(place)}`}

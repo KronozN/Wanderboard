@@ -1,5 +1,5 @@
 import type { SaveStatus } from "@/hooks/useTrip";
-import { groupBudget, groupCost, tripCost } from "@/lib/cost";
+import { groupBudget, groupCost, pricedStops, tripCost } from "@/lib/cost";
 import { dateLabel } from "@/lib/engine/time";
 import { formatNumber, plural } from "@/lib/format";
 import type { Trip } from "@/lib/types";
@@ -22,6 +22,7 @@ export default function TripHeader({ trip, saveStatus }: Props) {
   const cost = groupCost(trip);
   const budget = groupBudget(trip);
   const overspend = budget === undefined ? 0 : cost - budget;
+  const { priced, total } = pricedStops(days);
   const isProblem = saveStatus === "conflict" || saveStatus === "failed";
   return (
     <div className="trip-head">
@@ -34,6 +35,13 @@ export default function TripHeader({ trip, saveStatus }: Props) {
             ` (US$${formatNumber(tripCost(days, style))} each)`}
           {budget ? `, of a US$${formatNumber(budget)} budget` : ""}.
         </p>
+        {total > 0 && (
+          <p className="muted">
+            Costs are estimates. Google lists a price level for {priced} of{" "}
+            {plural(total, "stop")}
+            {priced < total && ", and we use typical prices for the rest"}.
+          </p>
+        )}
         {overspend > 0 && (
           <p className="banner">
             This plan is about US${formatNumber(overspend)} over your budget.

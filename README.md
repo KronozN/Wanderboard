@@ -16,6 +16,7 @@ pnpm test && pnpm typecheck
 - `lib/storedTrip.ts` defines what is stored, in the browser and in the database: place IDs and the traveller's own data, never Google's place details. `lib/openTrip.ts` and `lib/places.ts` look the details up when a trip is opened, which makes billed requests. Travel times aren't stored either.
 - `lib/routes.ts` looks up real travel times when a trip is opened: on foot for short legs, by public transport for longer ones, and by car where there is none. They are kept in memory for up to an hour and never stored. Plans are built with our own estimate, because checking every order of stops would cost too much.
 - `lib/engine/retime.ts` suggests new start times when a real route takes longer than the plan allows. The traveller accepts them for each day.
+- `lib/engine/confidence.ts` decides how far to trust place details and forecasts, and when they are too old. Every stop shows where its details come from.
 - `lib/rateLimit.ts` limits API requests per visitor and in total. Each route sets its own limits.
 - `hooks/` holds state and data loading for the screens. `components/discover/`, `components/autoplan/` and `components/planner/` hold the parts of each screen.
 - `lib/backend.ts` describes where trips are kept. `lib/localBackend.ts` keeps them in this browser, and `lib/accountBackend.ts` in the account of a signed-in traveller. `components/LibraryProvider.tsx` picks one. Both check the revision, so two tabs or devices can't overwrite each other.
@@ -48,7 +49,8 @@ Tests need none of this: they run Postgres in process.
 - Travel times come from Google where it has a route, and are labelled as our estimate where it doesn't. Driving times ignore traffic. Public transport times beyond about 14 weeks ahead use an earlier date with the same weekday. Routes aren't checked for wheelchair access.
 - Costs and visit lengths are estimates.
 - Hours are for a regular week, not public holidays.
-- Forecasts reach about 16 days and are checked when a trip is opened, not in the background.
+- Places we can't tell are indoors or outdoors get no rain warning. The stop says so.
+- Forecasts reach about 16 days, get less certain after three, and are checked when a trip is opened, not in the background.
 - Budgets and costs are in US dollars. Flights are not included.
 - Festivals in `data/festivals.json` have approximate dates and are labelled unconfirmed. Ticketmaster is strongest in the US and Europe.
 - Rate limits are counted in each server process, so on Vercel or with several containers the real limit is higher. They identify visitors by the last `X-Forwarded-For` address, so run Docker behind a proxy that sets it. Set a daily quota on the Google key as well.
