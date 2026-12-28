@@ -100,7 +100,7 @@ export default function ProposalReview({
       </div>
       <p className="muted">
         Based on {sources.join(" and ")}, checked {formatClock(createdAt)}.
-        Travel times are estimates.
+        Travel to a new stop is an estimate until you accept it.
       </p>
     </section>
   );

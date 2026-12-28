@@ -1,5 +1,6 @@
 import type { Coordinates } from "../geo";
 import type { PlaceDetails } from "../placeDetails";
+import type { Leg, Route } from "../route";
 import type { EventSearch, Forecast, PlaceSearch } from "../types";
 
 // Swap or add providers here: implement these interfaces and register them in ./index.ts.
@@ -21,4 +22,9 @@ export interface EventsProvider {
 export interface WeatherProvider {
   name: string;
   forecast(where: Coordinates): Promise<Forecast>;
+}
+export interface RoutesProvider {
+  name: string;
+  /** null when there is no way to get there. */
+  route(leg: Leg): Promise<Route | null>;
 }

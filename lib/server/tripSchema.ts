@@ -25,7 +25,6 @@ const entrySchema = z.object({
   vibe: z.enum(VIBES),
   start: z.number().int().min(0),
   dur: minutes,
-  travel: z.number().int().min(0),
   lockedAt: minutes.optional(),
   booking: z.string().max(80).optional(),
   notes: z.string().max(1000).optional(),

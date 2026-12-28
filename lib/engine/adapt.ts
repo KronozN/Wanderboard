@@ -12,10 +12,12 @@ import type {
 } from "../types";
 import {
   dayIssues,
+  newIssues,
   newEntry,
   quality,
   reflow,
   travelMins,
+  type TravelTime,
   type Issue,
 } from "./schedule";
 import { hhmm, isOpen } from "./time";
@@ -143,22 +145,13 @@ export function findAffected(
   });
 }
 
-/** Problems in `after` that were not already in `before`. */
-function newIssues(
-  before: Entry[],
-  after: Entry[],
-  date: string,
-  wheelchair: boolean,
-): Issue[] {
-  const key = (issue: Issue) => `${issue.entryId}:${issue.kind}`;
-  const known = new Set(dayIssues(before, date, wheelchair).map(key));
-  return dayIssues(after, date, wheelchair).filter(
-    (issue) => !known.has(key(issue)),
-  );
-}
-
 /** Replaces one entry's place and re-times the day. Notes stay with the slot; the old place's flags do not. */
-const swapPlace = (day: TripDay, entryId: string, place: Place): Entry[] =>
+const swapPlace = (
+  day: TripDay,
+  entryId: string,
+  place: Place,
+  travel: TravelTime,
+): Entry[] =>
   reflow(
     day.entries.map((entry) =>
       entry.id === entryId
@@ -166,15 +159,19 @@ const swapPlace = (day: TripDay, entryId: string, place: Place): Entry[] =>
         : entry,
     ),
     day.date,
+    travel,
   );
 
 const replaceInDays = (
   days: TripDay[],
   { dayIndex, entry }: Affected,
   place: Place,
+  travel: TravelTime,
 ): TripDay[] =>
   days.map((day, i) =>
-    i === dayIndex ? { ...day, entries: swapPlace(day, entry.id, place) } : day,
+    i === dayIndex
+      ? { ...day, entries: swapPlace(day, entry.id, place, travel) }
+      : day,
   );
 
 /** Requirements that do not depend on when the visit happens. */
@@ -245,6 +242,7 @@ function evaluate(
   days: TripDay[],
   affected: Affected,
   place: Place,
+  travel: TravelTime,
 ): Option | null {
   if (!suitsTrip(trip, affected, place)) return null;
 
@@ -252,7 +250,7 @@ function evaluate(
   const index = day.entries.findIndex(
     (entry) => entry.id === affected.entry.id,
   );
-  const entries = swapPlace(day, affected.entry.id, place);
+  const entries = swapPlace(day, affected.entry.id, place, travel);
   const replacement = entries[index];
   const end = replacement.start + replacement.dur;
   // Unpublished hours are not good enough here.
@@ -268,13 +266,13 @@ function evaluate(
   const others = day.entries.filter((_, i) => i !== index);
   const parts = scoreParts(trip, affected.entry, replacement, others);
   const confidence = dataConfidence(place);
-  const travel = (list: Entry[]) => sumBy(list, (entry) => entry.travel);
+  const totalTravel = (list: Entry[]) => sumBy(list, (entry) => entry.travel);
   return {
     place,
     confidence,
     score: weightedScore(parts) * (0.7 + 0.3 * confidence),
     costDelta,
-    travelDelta: travel(entries) - travel(day.entries),
+    travelDelta: totalTravel(entries) - totalTravel(day.entries),
     why: explain(affected, replacement),
   };
 }
@@ -285,6 +283,7 @@ export function propose(
   affected: Affected[],
   candidates: Place[],
   sources: string[],
+  travel: TravelTime = travelMins,
 ): Proposal {
   let days = trip.days;
   const usedIds = new Set(
@@ -308,7 +307,7 @@ export function propose(
       .filter(
         (place) => !usedIds.has(place.id) && (place.vibe === "food") === isMeal,
       )
-      .flatMap((place) => evaluate(trip, days, item, place) ?? [])
+      .flatMap((place) => evaluate(trip, days, item, place, travel) ?? [])
       .sort((a, b) => b.score - a.score)
       .slice(0, MAX_OPTIONS);
     if (!options.length) {
@@ -321,7 +320,7 @@ export function propose(
 
     options.forEach((option) => usedIds.add(option.place.id));
     // Later changes are judged against earlier ones.
-    days = replaceInDays(days, item, options[0].place);
+    days = replaceInDays(days, item, options[0].place, travel);
     changes.push({ ...item, id: item.entry.id, options });
   }
 
@@ -373,6 +372,7 @@ export function applyProposal(
   trip: Trip,
   proposal: Proposal,
   picks: Picks,
+  travel: TravelTime = travelMins,
 ): ApplyResult {
   if (trip.rev !== proposal.baseRev)
     return refuse(
@@ -392,7 +392,7 @@ export function applyProposal(
     );
     if (!option || !current || isProtected(current) || current.done)
       return refuse("One of these activities can no longer be changed.");
-    days = replaceInDays(days, change, option.place);
+    days = replaceInDays(days, change, option.place, travel);
   }
 
   const clash = findClash(trip, days);

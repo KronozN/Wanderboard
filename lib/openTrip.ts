@@ -1,5 +1,6 @@
 import { fetchFestivals } from "./client";
 import { festivalOn } from "./engine/build";
+import { withTravelTimes } from "./engine/edit";
 import { resolvePlaces } from "./places";
 import type { SavedTrip } from "./storedTrip";
 import type { Trip } from "./types";
@@ -22,16 +23,19 @@ export async function openTrip(saved: SavedTrip): Promise<OpenedTrip> {
   ]);
   const trip = {
     ...saved,
-    days: days.map(({ date, entries }) => ({
-      date,
-      entries: entries.map(({ placeId, vibe, ...own }) => ({
-        ...own,
-        place: places.get(placeId)!,
+    days: withTravelTimes(
+      days.map(({ date, entries }) => ({
+        date,
+        entries: entries.map(({ placeId, vibe, ...own }) => ({
+          ...own,
+          travel: 0, // filled in below
+          place: places.get(placeId)!,
+        })),
+        festivals: festivals.events.filter((festival) =>
+          festivalOn(festival, date),
+        ),
       })),
-      festivals: festivals.events.filter((festival) =>
-        festivalOn(festival, date),
-      ),
-    })),
+    ),
   };
   return { trip, warnings: festivals.warnings };
 }

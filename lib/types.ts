@@ -68,7 +68,7 @@ export interface Entry {
   place: Place;
   start: number; // minutes from midnight, derived by reflow() unless locked or done
   dur: number;
-  travel: number; // estimated minutes from the previous entry
+  travel: number; // minutes from the previous entry: a real route when known, else our estimate
   lockedAt?: number;
   booking?: string;
   notes?: string;
@@ -117,6 +117,8 @@ export interface Forecast {
   days: Record<string, HourWeather[]>;
   /** Dates with hours that lack a rain or wind figure. Those count as dry and calm. */
   incompleteDates?: string[];
+  /** Where the forecast is for, such as "Australia/Sydney". */
+  timeZone?: string;
   source: string;
   sourceUrl?: string;
   fetchedAt: string;

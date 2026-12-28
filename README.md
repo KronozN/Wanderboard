@@ -4,7 +4,7 @@ Next.js trip planner that builds an itinerary around what the traveller asks for
 ## Run
 ```bash
 corepack enable            # once, to get pnpm
-cp .env.example .env.local # add GOOGLE_PLACES_API_KEY (Places API (New), Google Cloud)
+cp .env.example .env.local # add GOOGLE_PLACES_API_KEY (Places API (New) and Routes API, Google Cloud)
 pnpm install && pnpm dev   # http://localhost:3000
 pnpm test && pnpm typecheck
 ```
@@ -13,7 +13,9 @@ pnpm test && pnpm typecheck
 - `lib/autoPlan.ts` is behind "Plan for me". It picks the most comfortable style the budget covers, then drops pricier places. If that still costs too much, it offers a shorter trip or the cheapest plan it found.
 - `lib/providers/` wraps outside services behind `PlacesProvider`, `EventsProvider` and `WeatherProvider`. Register replacements in `index.ts`. Keys stay server-side. `request.ts` gives them all the same timeout and error handling, and each search returns warnings for anything it could not load.
 - `lib/server/` holds accounts and their data, and `/api/trips` and `/api/saved` serve it. `trips.ts` saves in transactions, with a revision check and up to 50 earlier versions. Deleting an account, on `/account`, removes everything stored for it in one transaction.
-- `lib/storedTrip.ts` defines what is stored, in the browser and in the database: place IDs and the traveller's own data, never Google's place details. `lib/openTrip.ts` and `lib/places.ts` look the details up when a trip is opened, which makes billed requests.
+- `lib/storedTrip.ts` defines what is stored, in the browser and in the database: place IDs and the traveller's own data, never Google's place details. `lib/openTrip.ts` and `lib/places.ts` look the details up when a trip is opened, which makes billed requests. Travel times aren't stored either.
+- `lib/routes.ts` looks up real travel times when a trip is opened: on foot for short legs, by public transport for longer ones, and by car where there is none. They are kept in memory for up to an hour and never stored. Plans are built with our own estimate, because checking every order of stops would cost too much.
+- `lib/engine/retime.ts` suggests new start times when a real route takes longer than the plan allows. The traveller accepts them for each day.
 - `lib/rateLimit.ts` limits API requests per visitor and in total. Each route sets its own limits.
 - `hooks/` holds state and data loading for the screens. `components/discover/`, `components/autoplan/` and `components/planner/` hold the parts of each screen.
 - `lib/backend.ts` describes where trips are kept. `lib/localBackend.ts` keeps them in this browser, and `lib/accountBackend.ts` in the account of a signed-in traveller. `components/LibraryProvider.tsx` picks one. Both check the revision, so two tabs or devices can't overwrite each other.
@@ -37,13 +39,14 @@ Tests need none of this: they run Postgres in process.
 - `lib/sentryOptions.ts` keeps identity, addresses, cookies, headers, bodies, query strings and database values out of reports. `tests/report.test.ts` checks it. Performance tracing and session replay are off.
 
 ## Rules the engine keeps
-- Nothing changes without approval. Locked, booked and completed stops are never swapped.
+- Nothing changes without approval. An edit re-times only the days it touches. Locked, booked and completed stops are never swapped.
 - Unknown is not a pass: a place with unpublished hours is never suggested as an alternative, and wheelchair trips use confirmed entrances only.
 - Every accepted change keeps the previous version, which can be restored.
 
 ## Known limits
 - Opening a trip or the saved places page needs Google to answer, because place details are not stored.
-- Travel times are estimates from straight-line distance, not routes. Costs and visit lengths are also estimates.
+- Travel times come from Google where it has a route, and are labelled as our estimate where it doesn't. Driving times ignore traffic. Public transport times beyond about 14 weeks ahead use an earlier date with the same weekday. Routes aren't checked for wheelchair access.
+- Costs and visit lengths are estimates.
 - Hours are for a regular week, not public holidays.
 - Forecasts reach about 16 days and are checked when a trip is opened, not in the background.
 - Budgets and costs are in US dollars. Flights are not included.

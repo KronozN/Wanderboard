@@ -1,4 +1,5 @@
 import { distanceKm, type Coordinates } from "../geo";
+import type { LegMode } from "../route";
 import type { Entry, Place } from "../types";
 import { hhmm, isOpen, nextOpening } from "./time";
 
@@ -19,11 +20,21 @@ const PRIOR_REVIEWS = 200;
 const roundUpToFive = (minutes: number) => Math.ceil(minutes / 5) * 5;
 const clampToUnit = (value: number) => Math.min(1, Math.max(0, value));
 
-/** Rough door-to-door estimate from straight-line distance. Not a route: replace with a routing provider for real times. */
+/** Minutes from one place to the next on a given day. */
+export type TravelTime = (from: Place, to: Place, date: string) => number;
+
+const streetKm = (from: Coordinates, to: Coordinates) =>
+  distanceKm(from, to) * STREET_DETOUR;
+
+/** How most people would cover the distance. */
+export const usualMode = (from: Coordinates, to: Coordinates): LegMode =>
+  streetKm(from, to) <= MAX_WALK_KM ? "walk" : "transit";
+
+/** Rough door-to-door estimate from straight-line distance, for when there is no real route. */
 export function travelMins(from: Coordinates, to: Coordinates): number {
-  const distance = distanceKm(from, to) * STREET_DETOUR;
+  const distance = streetKm(from, to);
   return roundUpToFive(
-    distance <= MAX_WALK_KM
+    usualMode(from, to) === "walk"
       ? (distance / WALK_KMH) * 60
       : TRANSIT_WAIT_MINUTES + (distance / TRANSIT_KMH) * 60,
   );
@@ -53,14 +64,28 @@ function startTime(entry: Entry, date: string, arrival: number): number {
   return opens != null && opens - start <= MAX_WAIT_MINUTES ? opens : start;
 }
 
+/** Fills in the travel time to each entry. Start times don't change. */
+export const withTravel = (
+  entries: Entry[],
+  date: string,
+  travel: TravelTime = travelMins,
+): Entry[] =>
+  entries.map((entry, i) => ({
+    ...entry,
+    travel: i ? travel(entries[i - 1].place, entry.place, date) : 0,
+  }));
+
 /** Recomputes times in the given order. Locked and completed entries never move. */
-export function reflow(entries: Entry[], date: string): Entry[] {
+export function reflow(
+  entries: Entry[],
+  date: string,
+  travel: TravelTime = travelMins,
+): Entry[] {
   let freeFrom = DAY_START;
-  return entries.map((entry, i) => {
-    const travel = i ? travelMins(entries[i - 1].place, entry.place) : 0;
-    const start = startTime(entry, date, freeFrom + travel);
+  return withTravel(entries, date, travel).map((entry) => {
+    const start = startTime(entry, date, freeFrom + entry.travel);
     freeFrom = Math.max(freeFrom, start + entry.dur);
-    return { ...entry, travel, start };
+    return { ...entry, start };
   });
 }
 
@@ -130,4 +155,18 @@ export function dayIssues(
       problem ? [{ entryId: entry.id, ...problem }] : [],
     );
   });
+}
+
+/** Problems in `after` that were not already in `before`. */
+export function newIssues(
+  before: Entry[],
+  after: Entry[],
+  date: string,
+  wheelchair: boolean,
+): Issue[] {
+  const key = (issue: Issue) => `${issue.entryId}:${issue.kind}`;
+  const known = new Set(dayIssues(before, date, wheelchair).map(key));
+  return dayIssues(after, date, wheelchair).filter(
+    (issue) => !known.has(key(issue)),
+  );
 }

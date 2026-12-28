@@ -8,8 +8,8 @@ import {
   type PriceLevel,
   type Vibe,
 } from "../types";
+import { googleKey } from "./googleKey";
 import { requestJson, UpstreamError } from "./request";
-import { PublicError } from "../errors";
 import { type PlacesProvider } from "./types";
 
 const API_URL = "https://places.googleapis.com/v1";
@@ -174,16 +174,6 @@ function toDetails(
 const isWellReviewed = ({ rating, reviews }: PlaceDetails) =>
   rating > 0 && reviews >= MIN_REVIEWS;
 
-function apiKey(): string {
-  const key = process.env.GOOGLE_PLACES_API_KEY;
-  if (!key)
-    throw new PublicError(
-      "GOOGLE_PLACES_API_KEY is not set. Enable Places API (New) in Google Cloud and add the key to .env.local.",
-      503,
-    );
-  return key;
-}
-
 async function searchByVibe(
   vibe: Vibe,
   { lat, lng }: Coordinates,
@@ -246,7 +236,7 @@ async function lookUp(id: string, key: string): Promise<PlaceDetails | null> {
 export const google: PlacesProvider = {
   name: "google",
   async nearby(centre, radiusKm) {
-    const key = apiKey();
+    const key = googleKey();
     // One request per vibe (20 results each), so the vibe filter works without guessing from type lists.
     const searches = await Promise.allSettled(
       VIBES.map((vibe) => searchByVibe(vibe, centre, radiusKm, key)),
@@ -270,7 +260,7 @@ export const google: PlacesProvider = {
     };
   },
   async details(ids) {
-    const key = apiKey();
+    const key = googleKey();
     const found = await Promise.all(ids.map((id) => lookUp(id, key)));
     return found.filter((place) => place !== null);
   },
@@ -279,7 +269,7 @@ export const google: PlacesProvider = {
     const { body } = await requestJson<{ photoUri: string }>(
       "Google Places",
       `${API_URL}/${name}/media?${params}`,
-      { headers: { "X-Goog-Api-Key": apiKey() }, cache: "no-store" },
+      { headers: { "X-Goog-Api-Key": googleKey() }, cache: "no-store" },
     );
     return body.photoUri;
   },

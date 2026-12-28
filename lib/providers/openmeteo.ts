@@ -54,7 +54,10 @@ export const openMeteo: WeatherProvider = {
         "precipitation_probability,precipitation,weather_code,wind_gusts_10m",
       ...(key && { apikey: key }),
     });
-    const { body, fetchedAt } = await requestJson<{ hourly?: HourlyResponse }>(
+    const { body, fetchedAt } = await requestJson<{
+      hourly?: HourlyResponse;
+      timezone?: string;
+    }>(
       "The weather service",
       `${key ? COMMERCIAL_SERVER : FREE_SERVER}/v1/forecast?${params}`,
       { next: { revalidate: CACHE_SECONDS } },
@@ -63,6 +66,7 @@ export const openMeteo: WeatherProvider = {
       throw new PublicError("The weather service sent an unexpected response");
     return {
       ...groupByDate(body.hourly),
+      timeZone: body.timezone,
       source: "Open-Meteo",
       sourceUrl: "https://open-meteo.com/",
       fetchedAt,
