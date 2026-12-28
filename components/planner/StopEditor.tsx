@@ -1,6 +1,5 @@
 import type { FocusEvent } from "react";
 import { duration, hhmm, parseHHMM } from "@/lib/engine/time";
-import { timeAgo } from "@/lib/format";
 import type { Entry } from "@/lib/types";
 
 const DURATIONS = [15, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360];
@@ -109,10 +108,6 @@ export default function StopEditor({
         </button>
         <button onClick={onRemove}>Remove</button>
       </div>
-      <p className="muted">
-        Place details checked {timeAgo(entry.place.fetchedAt)}. Hours are for a
-        regular week, so check public holidays.
-      </p>
     </details>
   );
 }

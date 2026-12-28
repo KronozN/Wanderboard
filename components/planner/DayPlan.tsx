@@ -68,6 +68,7 @@ export default function DayPlan({
           <StopCard
             key={entry.id}
             entry={entry}
+            style={trip.style}
             issues={issues.filter((issue) => issue.entryId === entry.id)}
             route={
               i > 0

@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import PlacesCredit from "@/components/PlacesCredit";
 import { useAdaptation } from "@/hooks/useAdaptation";
+import { useNow } from "@/hooks/useNow";
 import { useForecast } from "@/hooks/useForecast";
 import { useRoutes } from "@/hooks/useRoutes";
 import type { SaveStatus } from "@/hooks/useTrip";
@@ -10,12 +11,14 @@ import {
   findRetimings,
   type Retiming,
 } from "@/lib/engine/retime";
+import { isOutOfDate } from "@/lib/engine/confidence";
 import { localToday } from "@/lib/engine/time";
 import { searchNearby } from "@/lib/places";
 import type { Trip } from "@/lib/types";
 import AdaptPanel from "./AdaptPanel";
 import DayPlan from "./DayPlan";
 import DayRail from "./DayRail";
+import OutOfDateNotice from "./OutOfDateNotice";
 import PlanNotes from "./PlanNotes";
 import RetimePanel from "./RetimePanel";
 import RouteNotes from "./RouteNotes";
@@ -42,6 +45,7 @@ export default function Workspace({
 }: Props) {
   const [activeDay, setActiveDay] = useState(0);
   const [adding, setAdding] = useState(false);
+  const now = useNow(); // also keeps "checked … ago" and today's date current
   const today = localToday();
   const { location, radius } = openedTrip;
   const loadPlaces = useCallback(
@@ -69,6 +73,10 @@ export default function Workspace({
   const daysToCheck = new Set(
     [...adaptation.affected, ...retimings].map(({ dayIndex }) => dayIndex),
   );
+
+  // Reloading would lose a change that isn't saved yet.
+  const canRefresh =
+    saveStatus === "saved" && isOutOfDate(trip.days, weather.forecast, now);
 
   const acceptRetiming = (retiming: Retiming) =>
     onSave(applyRetiming(trip, retiming), "Before allowing more travel time");
@@ -105,7 +113,8 @@ export default function Workspace({
           loadPlaces={loadPlaces}
         />
         <aside className="side">
-          <AdaptPanel trip={trip} adaptation={adaptation} />
+          {canRefresh && <OutOfDateNotice />}
+          <AdaptPanel trip={trip} today={today} adaptation={adaptation} />
           <RetimePanel retimings={retimings} onAccept={acceptRetiming} />
           <PlanNotes notes={[...(trip.planNotes ?? []), ...warnings]} />
           <WeatherSummary

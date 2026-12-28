@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Change, Picks, Proposal } from "@/lib/engine/adapt";
+import { confidenceOf } from "@/lib/engine/confidence";
 import { hhmm } from "@/lib/engine/time";
 import { formatClock } from "@/lib/format";
 import type { Trip } from "@/lib/types";
@@ -7,12 +8,6 @@ import type { Trip } from "@/lib/types";
 function signed(value: number, format: (amount: number) => string): string {
   if (value === 0) return "no change";
   return `${value > 0 ? "+" : "−"}${format(Math.abs(value))}`;
-}
-
-function confidenceLabel(confidence: number): string {
-  if (confidence > 0.8) return "High";
-  if (confidence > 0.5) return "Medium";
-  return "Low";
 }
 
 function acceptLabel(accepted: number, total: number): string {
@@ -149,8 +144,8 @@ function ChangeOptions({ change, pickedId, onPick }: ChangeOptionsProps) {
       {picked && (
         <p className="delta">
           Cost {signed(picked.costDelta, (amount) => `$${amount}`)} per person.
-          Travel {signed(picked.travelDelta, (amount) => `${amount} min`)}.{" "}
-          {confidenceLabel(picked.confidence)} confidence in the data.
+          Travel {signed(picked.travelDelta, (amount) => `${amount} min`)}. Our
+          data on it: {confidenceOf(picked.confidence)} confidence.
         </p>
       )}
     </fieldset>

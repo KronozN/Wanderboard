@@ -2,6 +2,7 @@ import { styledCost, tripCost } from "../cost";
 import { formatNumber } from "../format";
 import { distanceKm } from "../geo";
 import { sumBy } from "../list";
+import { placeScore } from "./confidence";
 import type {
   Entry,
   Forecast,
@@ -39,7 +40,6 @@ const MAX_OPTIONS = 3;
 const RADIUS_TOLERANCE = 1.1;
 const FAR_TRAVEL_MINUTES = 60;
 const BIG_SHIFT_MINUTES = 120;
-const WELL_REVIEWED = 500;
 
 export type Trigger = "rain" | "severe" | "closure" | "hours";
 export interface Affected {
@@ -216,14 +216,6 @@ const weightedScore = (parts: ScoreParts) =>
     (part) => WEIGHTS[part] * parts[part],
   );
 
-/** How much of the data behind an option is published, on 0–1. */
-function dataConfidence(place: Place): number {
-  const hours = 1; // options with unpublished hours are rejected earlier
-  const price = place.priceLevel !== undefined ? 1 : 0;
-  const reviews = Math.min(1, place.reviews / WELL_REVIEWED);
-  return (hours + price + reviews) / 3;
-}
-
 function explain(affected: Affected, { place, start, dur }: Entry): string[] {
   const visit = `for your whole visit (${hhmm(start)}–${hhmm(start + dur)})`;
   const detour = travelMins(affected.entry.place, place);
@@ -265,7 +257,7 @@ function evaluate(
 
   const others = day.entries.filter((_, i) => i !== index);
   const parts = scoreParts(trip, affected.entry, replacement, others);
-  const confidence = dataConfidence(place);
+  const confidence = placeScore(place);
   const totalTravel = (list: Entry[]) => sumBy(list, (entry) => entry.travel);
   return {
     place,
