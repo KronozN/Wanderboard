@@ -1,3 +1,4 @@
+import type { Ride } from "./disruption";
 import type { StoredEntry } from "./storedTrip";
 
 /** What we ask for. Longer legs fall back to driving where there is no public transport. */
@@ -14,6 +15,8 @@ export interface Leg {
 export interface Route {
   mode: LegMode | "drive";
   minutes: number;
+  /** Only for public transport. */
+  rides?: Ride[];
 }
 
 /** "none" when there is no way to get there, "failed" when it could not be looked up. */

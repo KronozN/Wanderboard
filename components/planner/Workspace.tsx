@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import PlacesCredit from "@/components/PlacesCredit";
 import { useAdaptation } from "@/hooks/useAdaptation";
 import { useNow } from "@/hooks/useNow";
+import { useDisruptions } from "@/hooks/useDisruptions";
 import { useForecast } from "@/hooks/useForecast";
 import { useRoutes } from "@/hooks/useRoutes";
 import type { SaveStatus } from "@/hooks/useTrip";
@@ -14,7 +15,8 @@ import {
 import { isOutOfDate } from "@/lib/engine/confidence";
 import { localToday } from "@/lib/engine/time";
 import { searchNearby } from "@/lib/places";
-import type { Trip } from "@/lib/types";
+import { legKey } from "@/lib/routes";
+import type { Trip, TripDay } from "@/lib/types";
 import AdaptPanel from "./AdaptPanel";
 import DayPlan from "./DayPlan";
 import DayRail from "./DayRail";
@@ -60,6 +62,8 @@ export default function Workspace({
     isReady: weather.forecast !== null || weather.error !== "",
     timeZone: weather.forecast?.timeZone,
   });
+  const timeZone = weather.forecast?.timeZone;
+  const disruptions = useDisruptions({ trip, today, routes, timeZone });
   const editor = useTripEditor(trip, travel, onSave);
   const adaptation = useAdaptation({
     trip,
@@ -71,9 +75,16 @@ export default function Workspace({
   });
 
   const retimings = isChecking ? [] : findRetimings(trip, travel, today);
-  const daysToCheck = new Set(
-    [...adaptation.affected, ...retimings].map(({ dayIndex }) => dayIndex),
-  );
+  const isDisrupted = ({ date, entries }: TripDay) =>
+    entries.some(
+      (entry, i) =>
+        i > 0 &&
+        disruptions.byLeg.has(legKey(entries[i - 1].place, entry.place, date)),
+    );
+  const daysToCheck = new Set([
+    ...[...adaptation.affected, ...retimings].map(({ dayIndex }) => dayIndex),
+    ...trip.days.flatMap((day, i) => (isDisrupted(day) ? [i] : [])),
+  ]);
 
   // Reloading would lose a change that isn't saved yet.
   const canRefresh =
@@ -107,6 +118,8 @@ export default function Workspace({
           trip={trip}
           dayIndex={activeDay}
           routes={routes}
+          disruptions={disruptions.byLeg}
+          timeZone={timeZone}
           isCheckingRoutes={isChecking}
           editor={editor}
           adding={adding}
@@ -132,6 +145,7 @@ export default function Workspace({
               dayIndex={activeDay}
               today={today}
               routes={routes}
+              disruptions={disruptions.search}
             />
           </section>
           {trip.days.at(-1)!.date > today && <EmailAlerts tripId={trip.id} />}

@@ -1,3 +1,5 @@
+import type { Disruption } from "@/lib/disruption";
+import { parkAlertsFor } from "@/lib/officialAlerts";
 import type { TripEditor } from "@/hooks/useTripEditor";
 import { dayCost } from "@/lib/cost";
 import { dayColor } from "@/lib/dayColor";
@@ -14,6 +16,9 @@ interface Props {
   trip: Trip;
   dayIndex: number;
   routes: Map<string, RouteResult>;
+  /** By the same keys as `routes`. */
+  disruptions: Map<string, Disruption[]>;
+  timeZone?: string;
   /** While travel times are being looked up, it is too early to say that one is too long. */
   isCheckingRoutes: boolean;
   editor: TripEditor;
@@ -26,6 +31,8 @@ export default function DayPlan({
   trip,
   dayIndex,
   routes,
+  disruptions,
+  timeZone,
   isCheckingRoutes,
   editor,
   adding,
@@ -40,6 +47,9 @@ export default function DayPlan({
   const usedIds = new Set(
     trip.days.flatMap(({ entries }) => entries.map((entry) => entry.place.id)),
   );
+
+  const legTo = (i: number) =>
+    i > 0 ? legKey(entries[i - 1].place, entries[i].place, date) : "";
 
   function addPlace(place: Place) {
     editor.addPlace(dayIndex, place);
@@ -70,11 +80,10 @@ export default function DayPlan({
             entry={entry}
             style={trip.style}
             issues={issues.filter((issue) => issue.entryId === entry.id)}
-            route={
-              i > 0
-                ? routes.get(legKey(entries[i - 1].place, entry.place, date))
-                : undefined
-            }
+            route={routes.get(legTo(i))}
+            disruptions={disruptions.get(legTo(i))}
+            timeZone={timeZone}
+            parkAlerts={parkAlertsFor(entry.place.vibe, trip.location)}
             isFirst={i === 0}
             isLast={i === entries.length - 1}
             dayIndex={dayIndex}

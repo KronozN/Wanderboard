@@ -22,6 +22,8 @@ const cache = new Map<string, { result: Promise<RouteResult>; at: number }>();
 export interface PlannedLeg extends Leg {
   /** The same places on another day are another leg, because timetables differ. */
   key: string;
+  /** ISO time of the journey itself, even when `departure` uses an earlier timetable. */
+  travelAt: string;
 }
 
 export const legKey = (from: Place, to: Place, date: string) =>
@@ -43,6 +45,8 @@ export function legsOf(trip: Trip, today: string, timeZone?: string) {
     .flatMap(({ date, entries }) =>
       entries.slice(1).flatMap((entry, i): PlannedLeg[] => {
         const previous = entries[i];
+        const leavesAt = previous.start + previous.dur;
+        const zone = { timeZone, lng };
         const [from, to] = [previous.place, entry.place];
         if (entry.done || from.closed || to.closed || from.id === to.id)
           return [];
@@ -52,11 +56,8 @@ export function legsOf(trip: Trip, today: string, timeZone?: string) {
             from: from.id,
             to: to.id,
             mode: usualMode(from, to),
-            departure: toMoment(
-              timetableDate(date, today),
-              previous.start + previous.dur,
-              { timeZone, lng },
-            ),
+            departure: toMoment(timetableDate(date, today), leavesAt, zone),
+            travelAt: toMoment(date, leavesAt, zone),
           },
         ];
       }),

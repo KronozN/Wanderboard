@@ -26,11 +26,12 @@ function sentAt(response: Response): string {
   return date.toISOString();
 }
 
-/** Fetches JSON from a provider. Every failure becomes a PublicError that is safe to show. */
-export async function requestJson<T>(
+/** Fetches from a provider. Every failure becomes a PublicError that is safe to show. */
+async function request<T>(
   service: string,
   url: string,
-  init: RequestInit = {},
+  init: RequestInit,
+  read: (response: Response) => Promise<T>,
 ): Promise<ProviderResponse<T>> {
   try {
     const response = await fetch(url, {
@@ -44,7 +45,7 @@ export async function requestJson<T>(
         reportProviderFailure(service, `status ${response.status}`, reason);
       throw new UpstreamError(service, response.status);
     }
-    return { body: await response.json(), fetchedAt: sentAt(response) };
+    return { body: await read(response), fetchedAt: sentAt(response) };
   } catch (error) {
     if (error instanceof PublicError) throw error;
     if (error instanceof Error && error.name === "TimeoutError") {
@@ -59,3 +60,21 @@ export async function requestJson<T>(
     throw new PublicError(`${service} could not be reached.`);
   }
 }
+
+export const requestJson = <T>(
+  service: string,
+  url: string,
+  init: RequestInit = {},
+) => request<T>(service, url, init, (response) => response.json());
+
+export const requestBytes = (
+  service: string,
+  url: string,
+  init: RequestInit = {},
+) =>
+  request(
+    service,
+    url,
+    init,
+    async (response) => new Uint8Array(await response.arrayBuffer()),
+  );

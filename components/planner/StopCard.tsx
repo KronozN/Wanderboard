@@ -1,9 +1,11 @@
 import { ENTRY_DRAG, entryDropTarget, startDrag } from "@/lib/drag";
+import type { Disruption } from "@/lib/disruption";
 import type { Issue } from "@/lib/engine/schedule";
 import { hhmm } from "@/lib/engine/time";
 import type { Style } from "@/lib/cost";
 import type { Entry, Place } from "@/lib/types";
 import type { RouteResult } from "@/lib/route";
+import DisruptionNote from "./DisruptionNote";
 import Hop from "./Hop";
 import StopFacts from "./StopFacts";
 import StopEditor, { type StopEditorProps } from "./StopEditor";
@@ -19,6 +21,10 @@ interface Props extends StopEditorProps {
   style: Style;
   /** From the stop before this one. */
   route?: RouteResult;
+  /** On the way here. */
+  disruptions?: Disruption[];
+  timeZone?: string;
+  parkAlerts?: string;
   isFirst: boolean;
   isLast: boolean;
   onShift: (offset: number) => void;
@@ -30,6 +36,9 @@ export default function StopCard({
   issues,
   style,
   route,
+  disruptions = [],
+  timeZone,
+  parkAlerts,
   isFirst,
   isLast,
   onShift,
@@ -42,6 +51,13 @@ export default function StopCard({
   return (
     <li className={entry.done ? "done" : ""} {...entryDropTarget(onDropEntry)}>
       {!isFirst && <Hop route={route} estimate={entry.travel} />}
+      {disruptions.map((disruption) => (
+        <DisruptionNote
+          key={disruption.id}
+          disruption={disruption}
+          timeZone={timeZone}
+        />
+      ))}
       <article>
         <div
           className="stop-head"
@@ -96,7 +112,7 @@ export default function StopCard({
             Done
           </button>
         </div>
-        <StopFacts place={place} style={style} />
+        <StopFacts place={place} style={style} parkAlerts={parkAlerts} />
         <StopEditor {...editorProps} />
       </article>
     </li>

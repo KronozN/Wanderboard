@@ -18,6 +18,7 @@ pnpm test && pnpm typecheck
 - `lib/engine/retime.ts` suggests new start times when a real route takes longer than the plan allows. The traveller accepts them for each day.
 - `lib/engine/confidence.ts` decides how far to trust place details and forecasts, and when they are too old. Every stop shows where its details come from.
 - `lib/server/tripCheck.ts` checks trips in the background and emails their owners. See Email alerts below.
+- `lib/providers/gtfsAlerts.ts` reads official transport alerts, and `lib/engine/disruptions.ts` picks those that affect a ride in the trip. `transitNetworks.ts` lists the networks. Alerts name lines and stops by id, so `data/transit/` holds their names and positions: run `pnpm data:transit` every few months, or when Sentry reports unknown lines.
 - `lib/rateLimit.ts` limits API requests per visitor and in total. Each route sets its own limits.
 - `hooks/` holds state and data loading for the screens. `components/discover/`, `components/autoplan/` and `components/planner/` hold the parts of each screen.
 - `lib/backend.ts` describes where trips are kept. `lib/localBackend.ts` keeps them in this browser, and `lib/accountBackend.ts` in the account of a signed-in traveller. `components/LibraryProvider.tsx` picks one. Both check the revision, so two tabs or devices can't overwrite each other.
@@ -61,6 +62,8 @@ Each stop costs 3 billed Google lookups, plus one on other days when bad weather
 - Hours are for a regular week, not public holidays.
 - Places we can't tell are indoors or outdoors get no rain warning. The stop says so.
 - Forecasts reach about 16 days, get less certain after three, and are checked when a trip is opened. Background checks need an account, run once a day, and skip the day itself.
+- Transport disruptions are checked in South East Queensland, Cairns and Melbourne (trains and trams, with a key). Elsewhere the trip page says they aren't. Moves of ordinary bus stops are left out.
+- Park closures and fire bans aren't checked. Stops in nature link to the official page in New South Wales, Queensland and Victoria.
 - Budgets and costs are in US dollars. Flights are not included.
 - Festivals in `data/festivals.json` have approximate dates and are labelled unconfirmed. Ticketmaster is strongest in the US and Europe.
 - Rate limits are counted in each server process, so on Vercel or with several containers the real limit is higher. They identify visitors by the last `X-Forwarded-For` address, so run Docker behind a proxy that sets it. Set a daily quota on the Google key as well.
