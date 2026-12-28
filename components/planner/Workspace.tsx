@@ -18,6 +18,7 @@ import type { Trip } from "@/lib/types";
 import AdaptPanel from "./AdaptPanel";
 import DayPlan from "./DayPlan";
 import DayRail from "./DayRail";
+import EmailAlerts from "./EmailAlerts";
 import OutOfDateNotice from "./OutOfDateNotice";
 import PlanNotes from "./PlanNotes";
 import RetimePanel from "./RetimePanel";
@@ -133,6 +134,7 @@ export default function Workspace({
               routes={routes}
             />
           </section>
+          {trip.days.at(-1)!.date > today && <EmailAlerts tripId={trip.id} />}
           <VersionHistory versions={trip.versions} onRestore={restore} />
         </aside>
       </div>

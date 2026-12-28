@@ -1,7 +1,24 @@
-.env
-.env*.local
+# Secrets. Only the example, which holds no values, is shared.
+.env*
+!.env.example
+.sentryclirc
+*.pem
+*.key
+*.p12
+
+# Database copies
+*.dump
+*.sql.gz
+
+# Installed or generated
 node_modules
 .next
 next-env.d.ts
 *.tsbuildinfo
+coverage
+*.log
+
+# Personal settings
+.vercel
+.claude/settings.local.json
 .DS_Store

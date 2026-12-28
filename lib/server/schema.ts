@@ -166,6 +166,17 @@ export const tripVersion = pgTable(
   (table) => [primaryKey({ columns: [table.tripId, table.rev] })],
 ).enableRLS();
 
+/** Trips whose owner asked for emails about problems. Turning them off deletes the row. */
+export const tripAlert = pgTable("trip_alert", {
+  tripId: uuid("trip_id")
+    .primaryKey()
+    .references(() => trip.id, { onDelete: "cascade" }),
+  checkedAt: moment("checked_at"),
+  /** Problems already emailed, so that each one is sent once. */
+  notified: text("notified").array().notNull().default([]),
+  createdAt,
+}).enableRLS();
+
 export const savedPlace = pgTable(
   "saved_place",
   {

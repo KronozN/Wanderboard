@@ -36,7 +36,7 @@ function toRow(stored: StoredTrip) {
   };
 }
 
-function fromRow(row: Row): TripListing {
+export function fromRow(row: Row): TripListing {
   const { locationId, locationLabel, country, position } = row;
   return {
     id: row.id,
@@ -61,9 +61,9 @@ function fromRow(row: Row): TripListing {
   };
 }
 
-const isOwnTrip = (userId: string, id: string) =>
+export const isOwnTrip = (userId: string, id: string) =>
   and(eq(trip.id, id), eq(trip.userId, userId));
-const notFound = () => new PublicError("Trip not found", 404);
+export const notFound = () => new PublicError("Trip not found", 404);
 
 export async function listTrips(
   db: Database,
