@@ -5,6 +5,7 @@ import {
   type AutoPlanResult,
 } from "@/lib/autoPlan";
 import { errorMessage } from "@/lib/client";
+import { tasteNotes } from "@/lib/engine/taste";
 import { searchNearby } from "@/lib/places";
 import type { Trip } from "@/lib/types";
 import { useOpenTrip } from "./useOpenTrip";
@@ -16,7 +17,7 @@ const NO_PLACES =
 /** What the traveller answers. Places are looked up from it. */
 export type TripAnswers = Pick<
   AutoPlanRequest,
-  "location" | "vibes" | "wheelchair" | "savedIds" | "plan"
+  "location" | "vibes" | "wheelchair" | "savedIds" | "feedback" | "plan"
 >;
 export type OverBudgetResult = Extract<AutoPlanResult, { kind: "overBudget" }>;
 
@@ -29,7 +30,10 @@ async function planFromAnswers(answers: TripAnswers): Promise<AutoPlanResult> {
     ...answers,
     radius: SEARCH_RADIUS_KM,
     places: nearby.places,
-    planNotes: nearby.warnings,
+    planNotes: [
+      ...tasteNotes(answers.feedback, nearby.places, answers.vibes),
+      ...nearby.warnings,
+    ],
   });
 }
 

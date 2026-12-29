@@ -1,6 +1,6 @@
 import type { Place, Trip, TripDay, Vibe, VersionSummary } from "./types";
 
-// How trips and saved places are kept, in the browser and in the database. Google's terms allow place IDs to be stored,
+// How trips, saved places and feedback are kept, in the browser and in the database. Google's terms allow place IDs to be stored,
 // but not names, ratings, hours or photos. So an entry holds an ID and the traveller's own data, and the details are
 // looked up when a trip is opened. Travel times are left out for the same reason.
 
@@ -14,6 +14,11 @@ export interface PlaceRef {
 export interface SavedPlace extends PlaceRef {
   /** The destination it was found under. */
   where: string;
+}
+
+/** Whether a place suited the traveller. */
+export interface PlaceFeedback extends PlaceRef {
+  liked: boolean;
 }
 
 export interface StoredEntry extends PlaceRef {

@@ -27,9 +27,9 @@ export default function DeleteAccount() {
     <section className="notice" aria-labelledby="delete-account">
       <h2 id="delete-account">Delete your account</h2>
       <p>
-        This deletes your account, your trips with their earlier versions, and
-        your saved places, on every device. Trips kept only in a browser stay
-        there.
+        This deletes your account, your trips with their earlier versions, your
+        saved places and your feedback, on every device. Trips kept only in a
+        browser stay there.
       </p>
       {confirming ? (
         <>

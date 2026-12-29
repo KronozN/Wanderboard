@@ -8,6 +8,8 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as getAccount } from "@/app/api/account/route";
 import * as authRoute from "@/app/api/auth/[...all]/route";
 import { GET as getHealth } from "@/app/api/health/route";
+import * as feedbackRoute from "@/app/api/feedback/route";
+import * as placeFeedbackRoute from "@/app/api/feedback/[placeId]/route";
 import * as savedRoute from "@/app/api/saved/route";
 import * as savedPlaceRoute from "@/app/api/saved/[placeId]/route";
 import * as tripsRoute from "@/app/api/trips/route";
@@ -94,6 +96,16 @@ const request = (path: string, { method = "GET", body, cookie }: Call = {}) =>
   });
 const withParams = <T>(params: T) => ({ params: Promise.resolve(params) });
 const NO_PARAMS = withParams({});
+
+const answer = (cookie: string, liked: unknown) =>
+  placeFeedbackRoute.PUT(
+    request(`/api/feedback/${PLACE.id}`, {
+      method: "PUT",
+      body: { vibe: "nature", liked },
+      cookie,
+    }),
+    withParams({ placeId: PLACE.id }),
+  );
 
 const list = (cookie?: string) =>
   tripsRoute.GET(request("/api/trips", { cookie }), NO_PARAMS);
@@ -575,6 +587,7 @@ describe("deleting an account", () => {
       }),
       withParams({ placeId: PLACE.id }),
     );
+    await answer(leaving, true);
     const unusedLink = await requestLink("Leaving@Example.test");
     const longerAddress = await requestLink(`not-${email}`);
 
@@ -589,6 +602,7 @@ describe("deleting an account", () => {
       select user_id from trip where id = ${trip}
       union all select trip_id::text from trip_version where trip_id = ${trip}
       union all select user_id from saved_place
+      union all select user_id from place_feedback
       union all select user_id from session where user_id not in (select id from "user")
       union all select user_id from account where user_id not in (select id from "user")`);
     expect(rows).toEqual([]);
@@ -658,6 +672,46 @@ describe("account saved places", () => {
     expect(await saved(ana)).toHaveLength(1);
     await call("DELETE", ana);
     expect(await saved(ana)).toEqual([]);
+  });
+});
+
+describe("account feedback", () => {
+  const feedback = async (cookie?: string) =>
+    (
+      await feedbackRoute.GET(request("/api/feedback", { cookie }), NO_PARAMS)
+    ).json();
+
+  it("keeps the latest answer, for its owner only", async () => {
+    await answer(ana, true);
+    expect((await answer(ana, false)).status).toBe(200);
+    expect(await feedback(ana)).toEqual([
+      { placeId: PLACE.id, vibe: "nature", liked: false },
+    ]);
+    expect(await feedback(ben)).toEqual([]);
+
+    const remove = (cookie: string) =>
+      placeFeedbackRoute.DELETE(
+        request(`/api/feedback/${PLACE.id}`, { method: "DELETE", cookie }),
+        withParams({ placeId: PLACE.id }),
+      );
+    await remove(ben);
+    expect(await feedback(ana)).toHaveLength(1);
+    await remove(ana);
+    expect(await feedback(ana)).toEqual([]);
+  });
+  it("forgets one traveller's answers at once", async () => {
+    await answer(ana, true);
+    await answer(ben, true);
+    await feedbackRoute.DELETE(
+      request("/api/feedback", { method: "DELETE", cookie: ana }),
+      NO_PARAMS,
+    );
+    expect(await feedback(ana)).toEqual([]);
+    expect(await feedback(ben)).toHaveLength(1);
+  });
+  it("refuses strangers and answers that make no sense", async () => {
+    expect((await answer("", true)).status).toBe(401);
+    expect((await answer(ana, "yes")).status).toBe(400);
   });
 });
 

@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import OverBudget from "@/components/autoplan/OverBudget";
 import DestinationInput from "@/components/DestinationInput";
+import FeedbackSummary from "@/components/FeedbackSummary";
 import { useLibrary } from "@/components/LibraryProvider";
 import PlanFields from "@/components/PlanFields";
 import VibeButtons from "@/components/VibeButtons";
@@ -62,7 +63,8 @@ export default function PlanForMe() {
     event.preventDefault();
     if (!location) return;
     const savedIds = new Set(library?.saved.map(({ placeId }) => placeId));
-    autoPlan.plan({ location, vibes, wheelchair, savedIds, plan });
+    const feedback = library?.feedback ?? [];
+    autoPlan.plan({ location, vibes, wheelchair, savedIds, feedback, plan });
   }
 
   return (
@@ -123,6 +125,7 @@ export default function PlanForMe() {
           <p className="muted">
             Leave these off for a mix of everything. Saved places go first.
           </p>
+          <FeedbackSummary />
           <button className="go" disabled={!location || autoPlan.busy}>
             {autoPlan.busy ? "Building your itinerary…" : "Build my itinerary"}
           </button>

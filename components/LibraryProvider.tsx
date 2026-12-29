@@ -19,7 +19,7 @@ import type { Place } from "@/lib/types";
 interface LibraryContextValue {
   /** null until we know whether somebody is signed in. */
   account: Account | null;
-  /** Trips and saved places, from the account when signed in and from this browser otherwise. null while loading. */
+  /** Trips, saved places and feedback, from the account when signed in and from this browser otherwise. null while loading. */
   library: Library | null;
   error: string;
   refresh: () => Promise<void>;
@@ -27,6 +27,9 @@ interface LibraryContextValue {
   addTrip: (trip: NewTrip) => Promise<void>;
   deleteTrip: (id: string) => Promise<void>;
   toggleSaved: (place: Place, where: string) => Promise<void>;
+  /** null takes the answer back. */
+  setFeedback: (place: Place, liked: boolean | null) => Promise<void>;
+  clearFeedback: () => Promise<void>;
   /** Where a trip is kept. A signed-in traveller can still open one that is only in this browser. */
   backendFor: (tripId: string) => Backend;
 }
@@ -104,6 +107,13 @@ export default function LibraryProvider({ children }: { children: ReactNode }) {
             ? backend.unsavePlace(place.id)
             : backend.savePlace({ ...toPlaceRef(place), where }),
         ),
+      setFeedback: (place: Place, liked: boolean | null) =>
+        changeOrReport(() =>
+          liked === null
+            ? backend.removeFeedback(place.id)
+            : backend.giveFeedback({ ...toPlaceRef(place), liked }),
+        ),
+      clearFeedback: () => changeOrReport(() => backend.clearFeedback()),
       backendFor: (tripId: string) =>
         hasLocalTrip(tripId) ? localBackend : backend,
     };

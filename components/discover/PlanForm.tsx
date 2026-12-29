@@ -1,11 +1,14 @@
 import { useState, type FormEvent } from "react";
+import FeedbackSummary from "@/components/FeedbackSummary";
 import PlanFields from "@/components/PlanFields";
 import { useOpenTrip } from "@/hooks/useOpenTrip";
 import { errorMessage } from "@/lib/client";
 import { STYLE, STYLES, type Style } from "@/lib/cost";
 import { createTrip, type PlanOptions } from "@/lib/createTrip";
+import { tasteNotes } from "@/lib/engine/taste";
 import { shortPlaceName } from "@/lib/format";
 import type { Filters } from "@/lib/placeFilters";
+import type { PlaceFeedback } from "@/lib/storedTrip";
 import type { Location, Place } from "@/lib/types";
 
 interface Props {
@@ -16,6 +19,7 @@ interface Props {
   placeWarnings: string[];
   filters: Filters;
   savedIds: Set<string>;
+  feedback: PlaceFeedback[];
   plan: PlanOptions;
   onChange: (patch: Partial<PlanOptions>) => void;
 }
@@ -27,6 +31,7 @@ export default function PlanForm({
   placeWarnings,
   filters,
   savedIds,
+  feedback,
   plan,
   onChange,
 }: Props) {
@@ -44,8 +49,12 @@ export default function PlanForm({
       vibes: filters.vibes,
       wheelchair: filters.wheelchair,
       savedIds,
+      feedback,
       plan,
-      planNotes: placeWarnings,
+      planNotes: [
+        ...tasteNotes(feedback, places, filters.vibes),
+        ...placeWarnings,
+      ],
     });
     if (!trip) {
       setError(
@@ -88,6 +97,7 @@ export default function PlanForm({
       <p className="muted">
         Uses the vibe and wheelchair filters above, and puts saved places first.
       </p>
+      <FeedbackSummary />
       {error && (
         <p className="banner" role="alert">
           {error}

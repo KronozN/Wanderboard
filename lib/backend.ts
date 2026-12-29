@@ -1,5 +1,6 @@
 import type {
   NewTrip,
+  PlaceFeedback,
   SavedPlace,
   SavedTrip,
   TripListing,
@@ -10,9 +11,10 @@ import type {
 export interface Library {
   trips: TripListing[];
   saved: SavedPlace[];
+  feedback: PlaceFeedback[];
 }
 
-/** Somewhere trips and saved places are kept: this browser, or an account. Every method rejects when it fails. */
+/** Somewhere trips, saved places and feedback are kept: this browser, or an account. Every method rejects when it fails. */
 export interface Backend {
   load(): Promise<Library>;
   /** null when there is no such trip. */
@@ -26,6 +28,10 @@ export interface Backend {
   deleteTrip(id: string): Promise<void>;
   savePlace(place: SavedPlace): Promise<void>;
   unsavePlace(placeId: string): Promise<void>;
+  /** Replaces any earlier answer about the same place. */
+  giveFeedback(feedback: PlaceFeedback): Promise<void>;
+  removeFeedback(placeId: string): Promise<void>;
+  clearFeedback(): Promise<void>;
 }
 
 export class ConflictError extends Error {

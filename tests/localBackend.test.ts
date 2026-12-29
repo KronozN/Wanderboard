@@ -144,6 +144,26 @@ describe("trips in this browser", () => {
     await localBackend.deleteTrip(ID);
     await localBackend.unsavePlace(PLACE.id);
     expect(hasLocalTrip(ID)).toBe(false);
-    expect(await localBackend.load()).toEqual({ trips: [], saved: [] });
+    expect(await localBackend.load()).toEqual({
+      trips: [],
+      saved: [],
+      feedback: [],
+    });
+  });
+  it("keeps one answer for each place, and forgets them", async () => {
+    const feedback = async () => (await localBackend.load()).feedback;
+    const answer = { placeId: PLACE.id, vibe: PLACE.vibe, liked: true };
+    await localBackend.giveFeedback(answer);
+    await localBackend.giveFeedback({ ...answer, liked: false });
+    expect(await feedback()).toEqual([{ ...answer, liked: false }]);
+    await localBackend.removeFeedback(PLACE.id);
+    expect(await feedback()).toEqual([]);
+    await localBackend.giveFeedback(answer);
+    await localBackend.clearFeedback();
+    expect(await feedback()).toEqual([]);
+  });
+  it("opens storage from before feedback was asked for", async () => {
+    storage.set(NEW_KEY, JSON.stringify({ trips: [], saved: [] }));
+    expect((await localBackend.load()).feedback).toEqual([]);
   });
 });

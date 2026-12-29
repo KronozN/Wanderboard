@@ -8,13 +8,13 @@ Wanderboard helps you plan trips. It is run by `[legal business name]`, `[addres
 
 ## In short
 - You can plan trips without an account. Those trips stay in your browser.
-- With an account, we store your email address, trips and saved places, so you can open them on any device.
+- With an account, we store your email address, trips, saved places and feedback on places, so you can open them on any device.
 - We don't sell your data, show ads or track you across other websites.
 - You can delete your account, and everything in it, at any time.
 
 ## What we store
 
-**Without an account.** Your trips and saved places are kept in your browser's storage. We don't keep a copy. Clearing your browser's data deletes them.
+**Without an account.** Your trips, saved places and feedback on places are kept in your browser's storage. We don't keep a copy. Clearing your browser's data deletes them.
 
 **With an account**
 
@@ -26,10 +26,11 @@ Wanderboard helps you plan trips. It is run by `[legal business name]`, `[addres
 | Trips you turned on email alerts for, when we last checked them, and which problems we told you about | To email you about bad weather or closures, once each | Until you turn alerts off, or delete the trip or your account |
 | The link of each trip you share | To let people you give it to view the trip | Until you turn the link off, or delete the trip or your account |
 | Saved places | To show them to you | Until you remove them or delete your account |
+| Which places you marked "Good for me" or "Not for me" | To plan your next trips better. We don't combine it with other people's answers | Until you take the answer back, forget all your feedback or delete your account |
 | For each sign-in: time, IP address and type of browser | To keep you signed in and protect your account | Until you sign out or delete your account. Otherwise it expires 7 days after you last used Wanderboard, and is removed the next time anyone signs in |
 | Unused sign-in links | To sign you in | They stop working after 10 minutes and are cleared regularly |
 
-**Sharing a trip.** Trips are private unless you turn on a link. Then anyone who has the link can see the trip's name, destination, dates, stops and times, without an account. They can't see your name, email address, notes, bookings, budget, number of people or wheelchair setting. You can turn the link off at any time.
+**Sharing a trip.** Trips are private unless you turn on a link. Then anyone who has the link can see the trip's name, destination, dates, stops and times, without an account. They can't see your name, email address, feedback on places, notes, bookings, budget, number of people or wheelchair setting. You can turn the link off at any time.
 
 Please don't put sensitive details, such as passport or card numbers, in your notes.
 
@@ -59,7 +60,7 @@ We may also share data when the law requires it. If the business is sold, we wil
 These companies may handle data outside your country, including in `[countries]`. `[Safeguards used, such as standard contractual clauses.]`
 
 ## Deleting your data
-Open **Account** and choose **Delete my account**. This removes your account, trips, earlier versions and saved places at once, on every device. Backups keep a copy for up to 30 days. We only use them to recover from a failure.
+Open **Account** and choose **Delete my account**. This removes your account, trips, earlier versions, saved places and feedback at once, on every device. Backups keep a copy for up to 30 days. We only use them to recover from a failure.
 
 Trips kept in a browser aren't part of your account. Delete them under **My trips**, or clear your browser's data.
 

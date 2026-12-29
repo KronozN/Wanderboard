@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { useLibrary } from "@/components/LibraryProvider";
 import PlacesCredit from "@/components/PlacesCredit";
 import { useAdaptation } from "@/hooks/useAdaptation";
 import { useNow } from "@/hooks/useNow";
@@ -12,6 +13,7 @@ import {
   findRetimings,
   type Retiming,
 } from "@/lib/engine/retime";
+import { tasteFrom } from "@/lib/engine/taste";
 import { isOutOfDate } from "@/lib/engine/confidence";
 import { localToday } from "@/lib/engine/time";
 import { searchNearby } from "@/lib/places";
@@ -49,6 +51,7 @@ export default function Workspace({
 }: Props) {
   const [activeDay, setActiveDay] = useState(0);
   const [adding, setAdding] = useState(false);
+  const { library } = useLibrary();
   const now = useNow(); // also keeps "checked … ago" and today's date current
   const today = localToday();
   const { location, radius } = openedTrip;
@@ -71,6 +74,7 @@ export default function Workspace({
     forecast: weather.forecast,
     today,
     travel,
+    disliked: tasteFrom(library?.feedback ?? []).disliked,
     loadPlaces,
     save: onSave,
   });

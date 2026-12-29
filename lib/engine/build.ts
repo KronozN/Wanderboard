@@ -2,6 +2,7 @@ import { distanceKm, type Coordinates } from "../geo";
 import { sumBy } from "../list";
 import type { Entry, Festival, Pace, Place, TripDay, Vibe } from "../types";
 import { DAY_START, dayIssues, newEntry, quality, reflow } from "./schedule";
+import { tasteFrom, type Taste } from "./taste";
 import { addDays, nextOpening } from "./time";
 
 export const STOPS_PER_DAY: Record<Pace, number> = {
@@ -12,6 +13,9 @@ export const STOPS_PER_DAY: Record<Pace, number> = {
 
 /** Outranks any quality score, so must-see places come first. */
 const MUST_SEE_BONUS = 10;
+/** Puts a place the traveller liked ahead of others rated up to 0.4 stars better. */
+const LIKED_BONUS = 0.2;
+const NO_TASTE = tasteFrom([]);
 /** Kilometres charged for putting a place on a day it is shut. */
 const SHUT_PENALTY_KM = 100;
 const MAX_SWAP_PASSES = 20;
@@ -154,25 +158,31 @@ function bestOrder(entries: Entry[], date: string): Entry[] {
   return best;
 }
 
-/** Takes must-see places first, then one vibe at a time so no category fills the trip. */
+/** Takes must-see places first, then from each vibe in turn, by its share, so no category fills the trip. */
 function chooseStops(
   ranked: Place[],
   count: number,
   mustSee: Set<string>,
+  vibeWeight: Taste["vibeWeight"],
 ): Place[] {
   const chosen = ranked
     .filter((place) => mustSee.has(place.id))
     .slice(0, count);
   const queues = Object.values(
     Object.groupBy(ranked, (place) => place.vibe),
-  ) as Place[][];
-  for (
-    let turn = 0;
-    chosen.length < count && queues.some((queue) => queue.length);
-    turn++
-  ) {
-    const place = queues[turn % queues.length].shift();
-    if (place && !chosen.includes(place)) chosen.push(place);
+  ).map((places) => ({ places, taken: 0 }));
+  /** Lowest for the vibe furthest behind its share. */
+  const nextTurn = ({ places, taken }: (typeof queues)[number]) =>
+    (taken + 1) / vibeWeight[places[0].vibe];
+  while (chosen.length < count) {
+    const waiting = queues.filter(({ places }) => places.length);
+    if (!waiting.length) break;
+    const queue = waiting.reduce((first, other) =>
+      nextTurn(other) < nextTurn(first) ? other : first,
+    );
+    const place = queue.places.shift()!;
+    queue.taken++;
+    if (!chosen.includes(place)) chosen.push(place);
   }
   return chosen;
 }
@@ -208,18 +218,27 @@ export interface BuildOptions {
   wheelchair: boolean;
   /** Ids of places to put first, whatever their vibe. */
   mustSee?: Set<string>;
+  taste?: Taste;
 }
 
 /** Festivals are left empty: they are looked up when a trip is opened. */
 export function buildDays(places: Place[], options: BuildOptions): TripDay[] {
-  const { vibes, wheelchair, mustSee = new Set<string>() } = options;
+  const {
+    vibes,
+    wheelchair,
+    mustSee = new Set<string>(),
+    taste = NO_TASTE,
+  } = options;
   const dates = Array.from({ length: options.days }, (_, i) =>
     addDays(options.start, i),
   );
   const rank = (place: Place) =>
-    quality(place) + (mustSee.has(place.id) ? MUST_SEE_BONUS : 0);
+    quality(place) +
+    (mustSee.has(place.id) ? MUST_SEE_BONUS : 0) +
+    (taste.liked.has(place.id) ? LIKED_BONUS : 0);
   const isEligible = (place: Place) =>
     !place.closed &&
+    !taste.disliked.has(place.id) &&
     (!vibes.length || vibes.includes(place.vibe) || mustSee.has(place.id)) &&
     (!wheelchair || place.wheelchair === true) &&
     dates.some((date) => opensOn(place, date));
@@ -232,7 +251,12 @@ export function buildDays(places: Place[], options: BuildOptions): TripDay[] {
   const stopsPerDay = STOPS_PER_DAY[options.pace];
   const reservesMeal = sights.length > 0 && food.length > 0;
   const count = options.days * (reservesMeal ? stopsPerDay - 1 : stopsPerDay);
-  const chosen = chooseStops(sights.length ? sights : food, count, mustSee);
+  const chosen = chooseStops(
+    sights.length ? sights : food,
+    count,
+    mustSee,
+    taste.vibeWeight,
+  );
 
   const stops = groupByDay(chosen, dates, stopsPerDay);
   const groups = reservesMeal ? addMeals(stops, dates, food, rank) : stops;

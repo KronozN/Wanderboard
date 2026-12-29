@@ -1,7 +1,9 @@
 import type { Style } from "./cost";
 import { buildDays } from "./engine/build";
+import { tasteFrom } from "./engine/taste";
 import { plural, shortPlaceName } from "./format";
 import type { ParsedQuery } from "./parseQuery";
+import type { PlaceFeedback } from "./storedTrip";
 import type { Location, Pace, Place, Trip, Vibe } from "./types";
 
 export interface PlanOptions {
@@ -50,6 +52,7 @@ export interface TripRequest {
   vibes: Vibe[];
   wheelchair: boolean;
   savedIds: Set<string>;
+  feedback: PlaceFeedback[];
   plan: PlanOptions;
   planNotes: string[];
 }
@@ -65,6 +68,7 @@ export function createTrip(request: TripRequest): Trip | null {
     vibes,
     wheelchair,
     mustSee: request.savedIds,
+    taste: tasteFrom(request.feedback),
   });
   if (!plannedDays.some((day) => day.entries.length)) return null;
 
