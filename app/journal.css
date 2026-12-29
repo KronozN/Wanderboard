@@ -722,3 +722,13 @@ button[aria-pressed=true]:hover:not(:disabled){
     margin:.25rem 0;
     white-space:pre-line
 }
+.share{
+    display:flex;
+    flex-wrap:wrap;
+    gap:.5rem;
+    margin:.5rem 0
+}
+.share input{
+    flex:1 1 12rem;
+    min-width:0
+}

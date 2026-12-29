@@ -3,17 +3,13 @@ import type { Disruption } from "@/lib/disruption";
 import type { Issue } from "@/lib/engine/schedule";
 import { hhmm } from "@/lib/engine/time";
 import type { Style } from "@/lib/cost";
-import type { Entry, Place } from "@/lib/types";
+import type { Entry } from "@/lib/types";
 import type { RouteResult } from "@/lib/route";
 import DisruptionNote from "./DisruptionNote";
 import Hop from "./Hop";
+import PlaceSummary from "./PlaceSummary";
 import StopFacts from "./StopFacts";
 import StopEditor, { type StopEditorProps } from "./StopEditor";
-
-function describe({ vibe, exposure, address }: Place): string {
-  const setting = exposure === "unknown" ? undefined : exposure;
-  return [vibe, setting, address].filter(Boolean).join(", ");
-}
 
 interface Props extends StopEditorProps {
   entry: Entry;
@@ -69,17 +65,12 @@ export default function StopCard({
           </time>
           <h3>{place.name}</h3>
         </div>
-        <p className="muted">{describe(place)}</p>
+        <PlaceSummary place={place} />
         {issues.map((issue) => (
           <p key={issue.kind} className="warn">
             {issue.msg}
           </p>
         ))}
-        {!place.hours && (
-          <p className="muted">
-            Opening hours aren't published. Check before you go.
-          </p>
-        )}
         {entry.booking && <p>Booking: {entry.booking}</p>}
         {entry.notes && <p className="note">{entry.notes}</p>}
         <div className="row">

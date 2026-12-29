@@ -1,15 +1,17 @@
 import { dayColor } from "@/lib/dayColor";
 import { entryDropTarget } from "@/lib/drag";
 import { dateLabel } from "@/lib/engine/time";
+import { plural } from "@/lib/format";
 import type { TripDay } from "@/lib/types";
 
 interface Props {
   days: TripDay[];
   activeDay: number;
   /** Indexes of days with something to look at. */
-  daysToCheck: Set<number>;
+  daysToCheck?: Set<number>;
   onSelect: (dayIndex: number) => void;
-  onDropEntry: (entryId: string, dayIndex: number) => void;
+  /** Left out when the trip can only be viewed. */
+  onDropEntry?: (entryId: string, dayIndex: number) => void;
 }
 
 export default function DayRail({
@@ -27,14 +29,15 @@ export default function DayRail({
           aria-current={i === activeDay ? "true" : undefined}
           style={{ ["--c" as string]: dayColor(i) }}
           onClick={() => onSelect(i)}
-          {...entryDropTarget((entryId) => onDropEntry(entryId, i))}
+          {...(onDropEntry &&
+            entryDropTarget((entryId) => onDropEntry(entryId, i)))}
         >
           <b>Day {i + 1}</b>
           <span>{dateLabel(day.date)}</span>
           <small>
-            {day.entries.length} stops
+            {plural(day.entries.length, "stop")}
             {day.festivals.length > 0 && ", 🏮 festival"}
-            {daysToCheck.has(i) && ", check"}
+            {daysToCheck?.has(i) && ", check"}
           </small>
         </button>
       ))}

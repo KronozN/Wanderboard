@@ -17,6 +17,7 @@ pnpm test && pnpm typecheck
 - `lib/routes.ts` looks up real travel times when a trip is opened: on foot for short legs, by public transport for longer ones, and by car where there is none. They are kept in memory for up to an hour and never stored. Plans are built with our own estimate, because checking every order of stops would cost too much.
 - `lib/engine/retime.ts` suggests new start times when a real route takes longer than the plan allows. The traveller accepts them for each day.
 - `lib/engine/confidence.ts` decides how far to trust place details and forecasts, and when they are too old. Every stop shows where its details come from.
+- `lib/server/tripShares.ts` makes view-only links to trips in an account, and decides what strangers may see. `/shared/[token]` shows it. A view costs about 4 billed place searches; travel times there are our estimates, to save on lookups. The link's secret is kept out of Sentry and Vercel's statistics.
 - `lib/server/tripCheck.ts` checks trips in the background and emails their owners. See Email alerts below.
 - `lib/providers/gtfsAlerts.ts` reads official transport alerts, and `lib/engine/disruptions.ts` picks those that affect a ride in the trip. `transitNetworks.ts` lists the networks. Alerts name lines and stops by id, so `data/transit/` holds their names and positions: run `pnpm data:transit` every few months, or when Sentry reports unknown lines.
 - `lib/rateLimit.ts` limits API requests per visitor and in total. Each route sets its own limits.

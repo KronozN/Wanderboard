@@ -178,6 +178,16 @@ export const tripAlert = pgTable("trip_alert", {
   createdAt,
 }).enableRLS();
 
+/** Trips that anyone with the link can view. Turning the link off deletes the row. */
+export const tripShare = pgTable("trip_share", {
+  tripId: uuid("trip_id")
+    .primaryKey()
+    .references(() => trip.id, { onDelete: "cascade" }),
+  /** The secret part of the link. Kept readable, so that its owner can copy it again. */
+  token: text("token").notNull().unique(),
+  createdAt,
+}).enableRLS();
+
 export const savedPlace = pgTable(
   "saved_place",
   {

@@ -24,9 +24,12 @@ Wanderboard helps you plan trips. It is run by `[legal business name]`, `[addres
 | Name, profile picture address and access tokens from Google, if you sign in with Google. The tokens are encrypted | To sign you in | Until you delete your account |
 | Trips: destination, dates, number of people, budget, pace, interests, wheelchair access, stops, times, your notes and bookings, and up to 50 earlier versions | To show your trips, and let you undo changes | Until you delete the trip or your account |
 | Trips you turned on email alerts for, when we last checked them, and which problems we told you about | To email you about bad weather or closures, once each | Until you turn alerts off, or delete the trip or your account |
+| The link of each trip you share | To let people you give it to view the trip | Until you turn the link off, or delete the trip or your account |
 | Saved places | To show them to you | Until you remove them or delete your account |
 | For each sign-in: time, IP address and type of browser | To keep you signed in and protect your account | Until you sign out or delete your account. Otherwise it expires 7 days after you last used Wanderboard, and is removed the next time anyone signs in |
 | Unused sign-in links | To sign you in | They stop working after 10 minutes and are cleared regularly |
+
+**Sharing a trip.** Trips are private unless you turn on a link. Then anyone who has the link can see the trip's name, destination, dates, stops and times, without an account. They can't see your name, email address, notes, bookings, budget, number of people or wheelchair setting. You can turn the link off at any time.
 
 Please don't put sensitive details, such as passport or card numbers, in your notes.
 

@@ -26,6 +26,7 @@ import PlanNotes from "./PlanNotes";
 import RetimePanel from "./RetimePanel";
 import RouteNotes from "./RouteNotes";
 import RouteSketch from "./RouteSketch";
+import ShareTrip from "./ShareTrip";
 import TripHeader from "./TripHeader";
 import VersionHistory from "./VersionHistory";
 import WeatherSummary from "./WeatherSummary";
@@ -149,6 +150,7 @@ export default function Workspace({
             />
           </section>
           {trip.days.at(-1)!.date > today && <EmailAlerts tripId={trip.id} />}
+          <ShareTrip tripId={trip.id} />
           <VersionHistory versions={trip.versions} onRestore={restore} />
         </aside>
       </div>
