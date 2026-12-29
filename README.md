@@ -20,6 +20,8 @@ pnpm test && pnpm typecheck
 - `lib/server/tripCheck.ts` checks trips in the background and emails their owners. See Email alerts below.
 - `lib/providers/gtfsAlerts.ts` reads official transport alerts, and `lib/engine/disruptions.ts` picks those that affect a ride in the trip. `transitNetworks.ts` lists the networks. Alerts name lines and stops by id, so `data/transit/` holds their names and positions: run `pnpm data:transit` every few months, or when Sentry reports unknown lines.
 - `lib/rateLimit.ts` limits API requests per visitor and in total. Each route sets its own limits.
+- `lib/server/quota.ts` caps what each billed Google service is asked in a day. The limits are settings in `.env.example`. With a database all server processes share one count. Without one, or when it doesn't answer, each process counts for itself.
+- `lib/circuitBreaker.ts` notices a provider that failed 5 times in a row. For 30 seconds travellers then get an answer at once instead of waiting, and one request at a time tests whether it is back. Saved forecasts and destinations are still shown.
 - `hooks/` holds state and data loading for the screens. `components/discover/`, `components/autoplan/` and `components/planner/` hold the parts of each screen.
 - `lib/backend.ts` describes where trips are kept. `lib/localBackend.ts` keeps them in this browser, and `lib/accountBackend.ts` in the account of a signed-in traveller. `components/LibraryProvider.tsx` picks one. Both check the revision, so two tabs or devices can't overwrite each other.
 - `lib/parseQuery.ts` reads phrases like "three days exploring Melbourne" or "4 days in Sydney for 2 people under $1500" with rules.
@@ -66,7 +68,8 @@ Each stop costs 3 billed Google lookups, plus one on other days when bad weather
 - Park closures and fire bans aren't checked. Stops in nature link to the official page in New South Wales, Queensland and Victoria.
 - Budgets and costs are in US dollars. Flights are not included.
 - Festivals in `data/festivals.json` have approximate dates and are labelled unconfirmed. Ticketmaster is strongest in the US and Europe.
-- Rate limits are counted in each server process, so on Vercel or with several containers the real limit is higher. They identify visitors by the last `X-Forwarded-For` address, so run Docker behind a proxy that sets it. Set a daily quota on the Google key as well.
+- Rate limits are counted in each server process, so on Vercel or with several containers the real limit is higher. They identify visitors by the last `X-Forwarded-For` address, so run Docker behind a proxy that sets it.
+- The app's daily limits don't know Google's own count, so set a daily quota on the key as well. The search limit covers about 50 plans built, trips opened or areas explored a day, because each takes 4 searches. Limits start again at midnight UTC. Until then, new plans wait (search), trips with places the area search didn't find don't open (search or details), photos are left out, and travel times are our estimates (routes).
 - **Not ready for commercial use.** See `docs/provider-licensing.md` for what each provider still needs, and the checklist in `docs/privacy-policy-draft.md`.
 ## Deploy
 - Vercel: push to GitHub, import the repo, add the env vars in Project Settings.

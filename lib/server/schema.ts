@@ -4,6 +4,7 @@ import {
   boolean,
   check,
   customType,
+  date,
   doublePrecision,
   index,
   integer,
@@ -188,4 +189,15 @@ export const savedPlace = pgTable(
     createdAt,
   },
   (table) => [primaryKey({ columns: [table.userId, table.placeId] })],
+).enableRLS();
+
+/** How many requests billed services got each day (UTC). Says nothing about who made them. */
+export const providerUsage = pgTable(
+  "provider_usage",
+  {
+    service: text("service").notNull(),
+    day: date("day").notNull(),
+    used: integer("used").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.service, table.day] })],
 ).enableRLS();
