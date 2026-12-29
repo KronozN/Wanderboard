@@ -61,9 +61,17 @@ export function fromRow(row: Row): TripListing {
   };
 }
 
-export const isOwnTrip = (userId: string, id: string) =>
+const isOwnTrip = (userId: string, id: string) =>
   and(eq(trip.id, id), eq(trip.userId, userId));
-export const notFound = () => new PublicError("Trip not found", 404);
+const notFound = () => new PublicError("Trip not found", 404);
+
+export async function requireOwnTrip(db: Database, userId: string, id: string) {
+  const [own] = await db
+    .select({ id: trip.id })
+    .from(trip)
+    .where(isOwnTrip(userId, id));
+  if (!own) throw notFound();
+}
 
 export async function listTrips(
   db: Database,

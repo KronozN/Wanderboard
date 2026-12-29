@@ -2,7 +2,7 @@ import { and, asc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import type { TripListing } from "../storedTrip";
 import type { Database } from "./db";
 import { trip, tripAlert, user } from "./schema";
-import { fromRow, isOwnTrip, notFound } from "./trips";
+import { fromRow, requireOwnTrip } from "./trips";
 
 // Which trips the background check looks at, and what their owners were told.
 
@@ -14,14 +14,6 @@ export interface WatchedTrip {
   email: string;
   /** Keys of the problems already emailed. */
   notified: string[];
-}
-
-async function requireOwnTrip(db: Database, userId: string, id: string) {
-  const [own] = await db
-    .select({ id: trip.id })
-    .from(trip)
-    .where(isOwnTrip(userId, id));
-  if (!own) throw notFound();
 }
 
 export async function hasAlerts(

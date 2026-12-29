@@ -12,6 +12,8 @@ import * as savedRoute from "@/app/api/saved/route";
 import * as savedPlaceRoute from "@/app/api/saved/[placeId]/route";
 import * as tripsRoute from "@/app/api/trips/route";
 import * as tripRoute from "@/app/api/trips/[id]/route";
+import * as sharedRoute from "@/app/api/shared/[token]/route";
+import * as shareRoute from "@/app/api/trips/[id]/share/route";
 import * as restoreRoute from "@/app/api/trips/[id]/restore/route";
 import { newEntry } from "@/lib/engine/schedule";
 import * as schema from "@/lib/server/schema";
@@ -440,6 +442,85 @@ describe("account trips", () => {
       }),
     });
     expect((await tripsRoute.POST(form, NO_PARAMS)).status).toBe(415);
+  });
+});
+
+describe("sharing a trip", () => {
+  const share = async (cookie: string | undefined, id: string, on: boolean) => {
+    const response = await shareRoute.PUT(
+      request(`/api/trips/${id}/share`, {
+        method: "PUT",
+        body: { on },
+        cookie,
+      }),
+      withParams({ id }),
+    );
+    return { status: response.status, token: (await response.json()).token };
+  };
+  const view = (token: string) =>
+    sharedRoute.GET(request(`/api/shared/${token}`), withParams({ token }));
+
+  it("shows strangers the plan, and nothing private", async () => {
+    const id = crypto.randomUUID();
+    const [day] = stored.days;
+    await create(ana, id, {
+      ...stored,
+      wheelchair: true,
+      planNotes: ["PRIVATE plan"],
+      days: [
+        {
+          ...day,
+          entries: [
+            {
+              ...day.entries[0],
+              notes: "PRIVATE",
+              booking: "PRIVATE",
+              done: true,
+            },
+          ],
+        },
+      ],
+    });
+    const { token } = await share(ana, id, true);
+    const response = await view(token);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    const { id: entryId, placeId, vibe, start, dur } = day.entries[0];
+    expect(await response.json()).toEqual({
+      name: stored.name,
+      location: { ...stored.location },
+      radius: stored.radius,
+      days: [
+        {
+          date: day.date,
+          entries: [{ id: entryId, placeId, vibe, start, dur }],
+        },
+      ],
+    });
+  });
+  it("keeps one link while it is on, and ends it for good when turned off", async () => {
+    const id = crypto.randomUUID();
+    await create(ana, id);
+    const { token } = await share(ana, id, true);
+    expect(token).toMatch(/^[\w-]{43}$/);
+    expect((await share(ana, id, true)).token).toBe(token);
+    expect((await share(ana, id, false)).token).toBeNull();
+    expect((await view(token)).status).toBe(404);
+    const next = (await share(ana, id, true)).token;
+    expect(next).not.toBe(token);
+    await remove(ana, id);
+    expect((await view(next)).status).toBe(404);
+  });
+  it("is up to the owner only", async () => {
+    const id = crypto.randomUUID();
+    await create(ana, id);
+    expect((await share(ben, id, true)).status).toBe(404);
+    expect((await share(undefined, id, true)).status).toBe(401);
+    const response = await shareRoute.GET(
+      request(`/api/trips/${id}/share`, { cookie: ben }),
+      withParams({ id }),
+    );
+    expect(response.status).toBe(404);
+    expect((await view(id)).status).toBe(404);
   });
 });
 

@@ -1,6 +1,8 @@
+import { withoutShareToken } from "./sharedTrip";
 import type { Breadcrumb, ErrorEvent } from "@sentry/nextjs";
 
-const withoutQuery = (url: string) => url.split(/[?#]/)[0];
+/** An address without what was typed, or the secret of a shared trip. */
+const safeUrl = (url: string) => withoutShareToken(url.split(/[?#]/)[0]);
 
 /** A failed database query lists its values in the message: addresses, notes, whole trips. */
 const withoutQueryValues = (message: string) =>
@@ -12,7 +14,8 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent {
   return {
     ...event,
     user: undefined,
-    request: url ? { url: withoutQuery(url), method } : undefined,
+    transaction: event.transaction && safeUrl(event.transaction),
+    request: url ? { url: safeUrl(url), method } : undefined,
     exception: {
       values: event.exception?.values?.map((exception) => ({
         ...exception,
@@ -27,7 +30,7 @@ export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
   if (breadcrumb.category === "console") return null;
   const data = { ...breadcrumb.data };
   for (const key of ["url", "from", "to"])
-    if (typeof data[key] === "string") data[key] = withoutQuery(data[key]);
+    if (typeof data[key] === "string") data[key] = safeUrl(data[key]);
   return { ...breadcrumb, data };
 }
 

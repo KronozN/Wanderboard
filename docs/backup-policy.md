@@ -71,6 +71,7 @@ A restore replaces the whole database. It also **brings back accounts that peopl
    ```
    Accounts created after the restore point are lost. Their owners can sign in again, but start empty.
 7. **Update the database structure** with `pnpm db:migrate`, if the restore point is older than the latest migration.
+   Then **turn off every shared trip link**, because the restore also brings back links that their owners had turned off: `psql "$DIRECT_DATABASE_URL" -c 'delete from trip_share'`. Owners can turn sharing on again, which makes a new link.
 8. **Reopen.** Put `DATABASE_URL` back, redeploy, check that `/api/health` answers 200, then sign in and open a trip.
 9. **Clean up.** Delete `kept.csv` now, and the `_old_` branch within 14 days. It holds deleted accounts too.
 10. **Tell people** what was lost. If personal data was exposed or lost, check whether the law requires a report. Some deadlines are as short as 72 hours.

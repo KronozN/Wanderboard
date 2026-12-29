@@ -137,4 +137,17 @@ describe("what leaves the app", () => {
     ).toEqual({ from: "/a", to: "/c" });
     expect(scrubBreadcrumb({ category: "console", message: "x" })).toBeNull();
   });
+  it("leaves out the secret of a shared trip", () => {
+    const event = scrubEvent({
+      type: undefined,
+      transaction: "/shared/s3cret",
+      request: { url: "https://app.test/shared/s3cret" },
+    });
+    const breadcrumb = scrubBreadcrumb({
+      category: "fetch",
+      data: { url: "/api/shared/s3cret", from: "/shared/s3cret#x" },
+    });
+    expect(JSON.stringify([event, breadcrumb])).not.toContain("s3cret");
+    expect(event.request?.url).toBe("https://app.test/shared/[token]");
+  });
 });
