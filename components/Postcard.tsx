@@ -64,6 +64,7 @@ export default function Postcard({
         {place.rating > 0 && (
           <div
             className="stamp"
+            role="img"
             aria-label={`Rated ${rating} out of 5 on Google`}
           >
             {rating}
@@ -90,7 +91,7 @@ export default function Postcard({
           <button
             aria-pressed={saved}
             onClick={() => toggleSaved(place, where)}
-            aria-label={`${saved ? "Unsave" : "Save"} ${place.name}`}
+            aria-label={`${saved ? "Saved" : "Save"}: ${place.name}`}
           >
             {saved ? "Saved" : "Save"}
           </button>
@@ -99,7 +100,7 @@ export default function Postcard({
               aria-pressed={selected}
               disabled={!selected && compare.isFull}
               onClick={compare.onToggle}
-              aria-label={`${selected ? "Remove from compare" : "Compare"}: ${place.name}`}
+              aria-label={`${selected ? "Comparing" : "Compare"}: ${place.name}`}
             >
               {selected ? "Comparing" : "Compare"}
             </button>

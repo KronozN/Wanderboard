@@ -14,7 +14,7 @@ const display = DM_Serif_Display({
 const body = DM_Sans({ subsets: ["latin"], variable: "--body" });
 const hand = Caveat({ subsets: ["latin"], variable: "--hand" });
 export const metadata: Metadata = {
-  title: "Wanderboard",
+  title: { default: "Wanderboard", template: "%s | Wanderboard" },
   description:
     "Discover places, plan your days, and adapt when the weather turns.",
 };

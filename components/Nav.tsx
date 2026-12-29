@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useKeptFocus } from "@/hooks/useKeptFocus";
 import AccountMenu from "./account/AccountMenu";
 
 const LINKS = [
@@ -12,6 +13,7 @@ const LINKS = [
 
 export default function Nav() {
   const path = usePathname();
+  useKeptFocus(); // here because the navigation is on every page
   const isCurrent = (href: string) =>
     href === "/" ? path === "/" : path.startsWith(href);
   return (

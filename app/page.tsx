@@ -146,7 +146,7 @@ export default function Discover() {
 
 function LoadingGrid() {
   return (
-    <div className="grid" aria-busy="true" aria-label="Loading places">
+    <div className="grid" role="status" aria-label="Loading places">
       {Array.from({ length: 6 }, (_, i) => (
         <div key={i} className="skeleton" />
       ))}

@@ -54,7 +54,7 @@ export default function SharedPlan({ trip }: { trip: OpenedSharedTrip }) {
             ))}
           </ol>
         </section>
-        <aside className="side">
+        <aside className="side" aria-label="Weather and route">
           {warnings.map((warning) => (
             <p key={warning}>{warning}</p>
           ))}

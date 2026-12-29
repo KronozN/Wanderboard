@@ -64,6 +64,19 @@ describe("request validation", () => {
   });
 });
 
+it("refuses a body that is too large before reading it", async () => {
+  const handler = vi.fn(async () => new Response());
+  const route = apiRoute({ perClient: 5, total: 5 }, handler);
+  const response = await route(
+    new NextRequest("http://localhost/api/x", {
+      method: "POST",
+      headers: { "content-length": "30000000" },
+    }),
+  );
+  expect(response.status).toBe(413);
+  expect(handler).not.toHaveBeenCalled();
+});
+
 describe("rate limits", () => {
   it("limits each client, then lets them back in after a minute", () => {
     let time = 0;
