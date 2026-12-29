@@ -91,7 +91,7 @@ export default function StopCard({
           <button
             aria-pressed={isLocked}
             onClick={() => onPatch({ lockedAt: isLocked ? undefined : start })}
-            aria-label={`Lock time of ${place.name}`}
+            aria-label={`${isLocked ? "Locked" : "Lock time"}: ${place.name}`}
           >
             {isLocked ? "Locked" : "Lock time"}
           </button>

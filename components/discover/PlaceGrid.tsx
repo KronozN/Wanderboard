@@ -2,6 +2,7 @@ import { useState } from "react";
 import Postcard from "@/components/Postcard";
 import type { useCompare } from "@/hooks/useCompare";
 import type { Style } from "@/lib/cost";
+import { plural } from "@/lib/format";
 import type { Place } from "@/lib/types";
 
 const PAGE_SIZE = 24; // each photo is a billed request, so cards load in pages
@@ -28,6 +29,11 @@ export default function PlaceGrid({
   const hidden = places.length - shown;
   return (
     <>
+      <div className="unseen" role="status">
+        <h2>
+          {plural(places.length, "place")} in {where}
+        </h2>
+      </div>
       <div className="grid">
         {places.slice(0, shown).map((place, i) => (
           <Postcard

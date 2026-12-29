@@ -1,3 +1,4 @@
+import { plural } from "@/lib/format";
 import type { Location } from "@/lib/types";
 
 interface Props {
@@ -22,6 +23,10 @@ export default function DestinationInput({
         aria-label="Search for a destination"
         autoComplete="off"
       />
+      <p className="unseen" role="status">
+        {suggestions.length > 0 &&
+          `${plural(suggestions.length, "destination")} found. Press Tab to choose.`}
+      </p>
       {suggestions.length > 0 && (
         <ul className="suggest" aria-label="Matching destinations">
           {suggestions.map((location) => (

@@ -7,7 +7,7 @@ import { getDb } from "./db";
 import { sendSignInEmail } from "./email";
 import { requiredEnv } from "./env";
 import { deleteExpiredSessions } from "./expiredSessions";
-import { deletePendingLinks } from "./pendingLinks";
+import { deletePendingLinks, limitPendingLinks } from "./pendingLinks";
 import { reportError } from "./report";
 import * as schema from "./schema";
 
@@ -59,6 +59,7 @@ const createAuth = () =>
         update: { before: withoutIdToken },
       },
       session: { create: { after: deleteExpiredSessions } },
+      verification: { create: { before: limitPendingLinks } },
     },
     onAPIError: {
       // Better Auth answers these itself, so apiRoute never sees them.

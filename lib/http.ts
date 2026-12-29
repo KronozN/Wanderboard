@@ -24,6 +24,8 @@ export const coordinateParams = (req: NextRequest): Coordinates => ({
   lng: numberParam(req, "lng", -180, 180),
 });
 
+const TOO_MUCH_DATA = "That is too much data";
+
 /** Public errors carry a message that is safe to show. Anything else is reported and hidden. */
 function errorResponse(error: unknown) {
   if (error instanceof PublicError)
@@ -42,7 +44,13 @@ function errorResponse(error: unknown) {
 const clientAddress = (req: NextRequest) =>
   req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "unknown";
 
-/** Wraps an API handler with a rate limit and error responses. */
+/** More than the longest trip with all its earlier versions. */
+const MAX_BODY_BYTES = 5_000_000;
+
+const isTooLarge = (req: NextRequest) =>
+  Number(req.headers.get("content-length")) > MAX_BODY_BYTES;
+
+/** Wraps an API handler with a rate limit, a size limit and error responses. */
 export function apiRoute<Context = unknown>(
   limit: RateLimit,
   handler: (req: NextRequest, context: Context) => Promise<Response>,
@@ -57,6 +65,7 @@ export function apiRoute<Context = unknown>(
         { status: 429, headers: { "Retry-After": String(wait) } },
       );
     try {
+      if (isTooLarge(req)) throw new PublicError(TOO_MUCH_DATA, 413);
       return await handler(req, context as Context);
     } catch (error) {
       return errorResponse(error);
@@ -78,7 +87,7 @@ export async function jsonBody<T>(
     throw new PublicError("Send JSON", 415);
   const text = await req.text();
   if (text.length > MAX_BODY_CHARACTERS)
-    throw new PublicError("That is too much data", 413);
+    throw new PublicError(TOO_MUCH_DATA, 413);
 
   let body: unknown;
   try {

@@ -127,7 +127,7 @@ export default function Workspace({
           onAddingChange={setAdding}
           loadPlaces={loadPlaces}
         />
-        <aside className="side">
+        <aside className="side" aria-label="Checks and trip details">
           {canRefresh && <OutOfDateNotice />}
           <AdaptPanel trip={trip} today={today} adaptation={adaptation} />
           <RetimePanel retimings={retimings} onAccept={acceptRetiming} />

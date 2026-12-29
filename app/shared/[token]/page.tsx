@@ -3,7 +3,7 @@ import SharedTripView from "@/components/shared/SharedTripView";
 
 /** Keeps the link out of search engines, and out of what other sites are told about visitors. */
 export const metadata: Metadata = {
-  title: "A shared trip on Wanderboard",
+  title: "Shared trip",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

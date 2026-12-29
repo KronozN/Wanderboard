@@ -251,6 +251,29 @@ describe("signing in", () => {
       "session_token",
     );
   });
+  it("sends one address only 3 unused links at a time, whoever asks", async () => {
+    const ask = async (email: string, from: number) => {
+      const req = request("/api/auth/sign-in/magic-link", {
+        method: "POST",
+        body: { email },
+      });
+      req.headers.set("x-forwarded-for", `9.9.9.${from}`);
+      return (await authRoute.POST(req)).status;
+    };
+    const received = () =>
+      sentEmails.filter(({ to }) => to.toLowerCase() === "flood@example.test");
+    const statuses = [];
+    for (let i = 0; i < 5; i++)
+      statuses.push(
+        await ask(i % 2 ? "FLOOD@example.test" : "flood@example.test", i),
+      );
+    expect(statuses).toEqual([200, 200, 200, 429, 429]);
+    expect(received()).toHaveLength(3);
+    expect(await ask("other@example.test", 9)).toBe(200);
+
+    await db.update(schema.verification).set({ expiresAt: new Date(0) });
+    expect(await ask("flood@example.test", 10)).toBe(200);
+  });
   it("does not keep the link's token in readable form", async () => {
     const link = await requestLink("hashed@example.test");
     const token = new URL(link, ORIGIN).searchParams.get("token")!;
