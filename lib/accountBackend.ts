@@ -1,9 +1,15 @@
 import { ConflictError, type Backend } from "./backend";
 import { RequestError, requestJSON } from "./client";
-import type { SavedPlace, SavedTrip, TripListing } from "./storedTrip";
+import type {
+  PlaceFeedback,
+  SavedPlace,
+  SavedTrip,
+  TripListing,
+} from "./storedTrip";
 
 const tripUrl = (id: string) => `/api/trips/${id}`;
 const placeUrl = (placeId: string) => `/api/saved/${placeId}`;
+const feedbackUrl = (placeId: string) => `/api/feedback/${placeId}`;
 
 /** Runs an edit that the server refuses with 409 when the trip has changed. */
 async function editTrip(
@@ -22,11 +28,12 @@ async function editTrip(
 
 export const accountBackend: Backend = {
   async load() {
-    const [trips, saved] = await Promise.all([
+    const [trips, saved, feedback] = await Promise.all([
       requestJSON<TripListing[]>("/api/trips"),
       requestJSON<SavedPlace[]>("/api/saved"),
+      requestJSON<PlaceFeedback[]>("/api/feedback"),
     ]);
-    return { trips, saved };
+    return { trips, saved, feedback };
   },
   async getTrip(id) {
     try {
@@ -52,5 +59,14 @@ export const accountBackend: Backend = {
   },
   async unsavePlace(placeId) {
     await requestJSON(placeUrl(placeId), { method: "DELETE" });
+  },
+  async giveFeedback({ placeId, ...answer }) {
+    await requestJSON(feedbackUrl(placeId), { method: "PUT", body: answer });
+  },
+  async removeFeedback(placeId) {
+    await requestJSON(feedbackUrl(placeId), { method: "DELETE" });
+  },
+  async clearFeedback() {
+    await requestJSON("/api/feedback", { method: "DELETE" });
   },
 };

@@ -4,6 +4,7 @@ import {
   RESTORE_LABEL,
   toStoredDay,
   type NewTrip,
+  type PlaceFeedback,
   type SavedPlace,
   type StoredVersion,
   type TripListing,
@@ -17,7 +18,9 @@ interface LocalTrip extends TripListing {
 interface State {
   trips: LocalTrip[];
   saved: SavedPlace[];
+  feedback: PlaceFeedback[];
 }
+const EMPTY: State = { trips: [], saved: [], feedback: [] };
 
 const STORAGE_KEY = "wanderboard:v2";
 const OLD_STORAGE_KEY = "wanderboard:v1";
@@ -57,6 +60,7 @@ function upgrade({ trips = [], saved = [] }: OldState): State {
       vibe: place.vibe,
       where,
     })),
+    feedback: [],
   };
 }
 
@@ -70,7 +74,7 @@ function write(state: State): void {
 
 function upgradeStorage(): State {
   const old = localStorage.getItem(OLD_STORAGE_KEY);
-  if (!old) return { trips: [], saved: [] };
+  if (!old) return EMPTY;
   const state = upgrade(JSON.parse(old));
   try {
     write(state);
@@ -84,9 +88,10 @@ function upgradeStorage(): State {
 function read(): State {
   try {
     const text = localStorage.getItem(STORAGE_KEY);
-    return text ? JSON.parse(text) : upgradeStorage();
+    // Browsers used before feedback was asked for have none stored.
+    return text ? { ...EMPTY, ...JSON.parse(text) } : upgradeStorage();
   } catch {
-    return { trips: [], saved: [] }; // blocked or unreadable
+    return EMPTY; // blocked or unreadable
   }
 }
 
@@ -121,10 +126,13 @@ function versionsWithCurrent(
 
 const toListing = ({ versions, ...listing }: LocalTrip): TripListing => listing;
 
+const feedbackExcept = ({ feedback }: State, id: string) =>
+  feedback.filter(({ placeId }) => placeId !== id);
+
 export const localBackend: Backend = {
   async load(): Promise<Library> {
-    const { trips, saved } = read();
-    return { trips: trips.map(toListing), saved };
+    const { trips, saved, feedback } = read();
+    return { trips: trips.map(toListing), saved, feedback };
   },
   async getTrip(id) {
     const trip = read().trips.find((trip) => trip.id === id);
@@ -173,6 +181,20 @@ export const localBackend: Backend = {
     const state = read();
     const saved = state.saved.filter((place) => place.placeId !== placeId);
     write({ ...state, saved });
+  },
+  async giveFeedback(answer) {
+    const state = read();
+    write({
+      ...state,
+      feedback: [answer, ...feedbackExcept(state, answer.placeId)],
+    });
+  },
+  async removeFeedback(placeId) {
+    const state = read();
+    write({ ...state, feedback: feedbackExcept(state, placeId) });
+  },
+  async clearFeedback() {
+    write({ ...read(), feedback: [] });
   },
 };
 

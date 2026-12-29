@@ -36,6 +36,7 @@ const plan = (
     vibes: [],
     wheelchair: false,
     savedIds: new Set(),
+    feedback: [],
     planNotes: [],
     plan: {
       start: "2027-03-01",

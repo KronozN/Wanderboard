@@ -123,6 +123,7 @@ export default function Discover() {
               placeWarnings={nearby.warnings}
               filters={filters}
               savedIds={savedIds}
+              feedback={library?.feedback ?? []}
               plan={plan}
               onChange={updatePlan}
             />

@@ -16,6 +16,8 @@ interface AdaptationInput {
   forecast: Forecast | null;
   today: string;
   travel: TravelTime;
+  /** Ids of places the traveller said are not for them. */
+  disliked: Set<string>;
   loadPlaces: () => Promise<PlaceSearch>;
   save: (trip: Trip, versionLabel: string) => void;
 }
@@ -26,6 +28,7 @@ export function useAdaptation({
   forecast,
   today,
   travel,
+  disliked,
   loadPlaces,
   save,
 }: AdaptationInput) {
@@ -51,7 +54,8 @@ export function useAdaptation({
         "Google Places",
       ];
       const nearby = await loadPlaces();
-      setProposal(propose(trip, affected, nearby.places, sources, travel));
+      const candidates = nearby.places.filter(({ id }) => !disliked.has(id));
+      setProposal(propose(trip, affected, candidates, sources, travel));
       setWarnings(nearby.warnings);
     } catch (e) {
       setError(`Couldn't look for alternatives. ${errorMessage(e)}`);

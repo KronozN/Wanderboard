@@ -201,6 +201,19 @@ export const savedPlace = pgTable(
   (table) => [primaryKey({ columns: [table.userId, table.placeId] })],
 ).enableRLS();
 
+/** Whether places suited a traveller, to plan their next trips better. Never combined with other travellers' answers. */
+export const placeFeedback = pgTable(
+  "place_feedback",
+  {
+    userId: userId(),
+    placeId: text("place_id").notNull(),
+    vibe: text("vibe").$type<Vibe>().notNull(),
+    liked: boolean("liked").notNull(),
+    createdAt,
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.placeId] })],
+).enableRLS();
+
 /** How many requests billed services got each day (UTC). Says nothing about who made them. */
 export const providerUsage = pgTable(
   "provider_usage",

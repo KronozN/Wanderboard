@@ -36,6 +36,13 @@
       "when": 1798576821214,
       "tag": "0004_trip_share",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798578835932,
+      "tag": "0005_place_feedback",
+      "breakpoints": true
     }
   ]
 }

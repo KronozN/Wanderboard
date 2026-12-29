@@ -6,6 +6,8 @@ import { plural } from "@/lib/format";
 import { localBackend } from "@/lib/localBackend";
 import { moveToAccount } from "@/lib/moveToAccount";
 
+const LIST = new Intl.ListFormat("en");
+
 /** Offers to move what this browser holds. It asks first, because the browser may be shared. */
 export default function MoveToAccount() {
   const { refresh } = useLibrary();
@@ -30,14 +32,17 @@ export default function MoveToAccount() {
     setBusy(false);
   }
 
-  if (!local || !(local.trips.length + local.saved.length)) return null;
+  if (!local) return null;
   const contents = [
     local.trips.length && plural(local.trips.length, "trip"),
     local.saved.length && plural(local.saved.length, "saved place"),
-  ].filter(Boolean);
+    local.feedback.length &&
+      `feedback on ${plural(local.feedback.length, "place")}`,
+  ].filter((item) => typeof item === "string");
+  if (!contents.length) return null;
   return (
     <section className="notice" aria-label="Move to your account">
-      <p>This browser holds {contents.join(" and ")} outside your account.</p>
+      <p>This browser holds {LIST.format(contents)} outside your account.</p>
       <button onClick={move} disabled={busy}>
         {busy ? "Moving…" : "Move to my account"}
       </button>

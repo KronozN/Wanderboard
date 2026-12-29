@@ -8,6 +8,7 @@ import type { RouteResult } from "@/lib/route";
 import DisruptionNote from "./DisruptionNote";
 import Hop from "./Hop";
 import PlaceSummary from "./PlaceSummary";
+import StopFeedback from "./StopFeedback";
 import StopFacts from "./StopFacts";
 import StopEditor, { type StopEditorProps } from "./StopEditor";
 
@@ -103,6 +104,7 @@ export default function StopCard({
             Done
           </button>
         </div>
+        <StopFeedback place={place} />
         <StopFacts place={place} style={style} parkAlerts={parkAlerts} />
         <StopEditor {...editorProps} />
       </article>

@@ -17,8 +17,8 @@ export default function AccountDetails({ deleted }: { deleted: boolean }) {
   if (deleted)
     return (
       <p role="status">
-        Your account is deleted, with its trips and saved places. You can still{" "}
-        <Link href="/plan">plan a trip</Link> without one.
+        Your account is deleted, with its trips, saved places and feedback. You
+        can still <Link href="/plan">plan a trip</Link> without one.
       </p>
     );
   return (
