@@ -181,7 +181,7 @@ async function searchByVibe(
   key: string,
 ): Promise<Place[]> {
   const { body, fetchedAt } = await requestJson<{ places?: GooglePlace[] }>(
-    "Google Places",
+    "Google Places search",
     `${API_URL}/places:searchNearby`,
     {
       method: "POST",
@@ -214,7 +214,7 @@ async function searchByVibe(
 async function lookUp(id: string, key: string): Promise<PlaceDetails | null> {
   try {
     const { body, fetchedAt } = await requestJson<GooglePlace>(
-      "Google Places",
+      "Google Places details",
       `${API_URL}/places/${id}`,
       {
         cache: "no-store",
@@ -267,7 +267,7 @@ export const google: PlacesProvider = {
   async photoUrl(name) {
     const params = "maxWidthPx=640&skipHttpRedirect=true";
     const { body } = await requestJson<{ photoUri: string }>(
-      "Google Places",
+      "Google Places photos",
       `${API_URL}/${name}/media?${params}`,
       { headers: { "X-Goog-Api-Key": googleKey() }, cache: "no-store" },
     );

@@ -1,9 +1,16 @@
+import { createCircuitBreaker } from "../circuitBreaker";
 import { PublicError } from "../errors";
+import { takeFromQuota } from "../server/quota";
 import { reportProviderFailure } from "../server/report";
 
 /** One limit for every provider, covering the whole response. */
 export const TIMEOUT_MS = 8000;
+/** Enough for an answer we saved earlier, but not for a provider that is down. */
+const SAVED_ANSWER_TIMEOUT_MS = 1000;
+/** An older answer was saved, so it says nothing about the provider now. */
+const FRESH_MS = 60 * 1000;
 const LOGGED_CHARACTERS = 500;
+const TOO_MANY_REQUESTS = 429;
 
 /** The provider answered, but with an error status. */
 export class UpstreamError extends PublicError {
@@ -26,17 +33,46 @@ function sentAt(response: Response): string {
   return date.toISOString();
 }
 
-/** Fetches from a provider. Every failure becomes a PublicError that is safe to show. */
+const breakers = new Map<string, ReturnType<typeof createCircuitBreaker>>();
+
+function breakerFor(service: string) {
+  const breaker = breakers.get(service) ?? createCircuitBreaker();
+  breakers.set(service, breaker);
+  return breaker;
+}
+
+/** False when the provider is up and only this request was wrong. */
+const isOutage = (error: unknown) =>
+  !(error instanceof UpstreamError) ||
+  error.upstreamStatus >= 500 ||
+  error.upstreamStatus === TOO_MANY_REQUESTS;
+
+/**
+ * Fetches from a provider, within its daily limit. Every failure becomes a PublicError that is safe to show.
+ * While the provider is down, only answers that Next may have saved are looked for.
+ */
 async function request<T>(
   service: string,
   url: string,
   init: RequestInit,
   read: (response: Response) => Promise<T>,
 ): Promise<ProviderResponse<T>> {
+  const breaker = breakerFor(service);
+  const isDown = breaker.isOpen();
+  const downError = new PublicError(
+    `${service} isn't answering right now. Try again in a minute.`,
+    503,
+  );
+  const mayBeSaved = !!init.next;
+  if (isDown && !mayBeSaved) throw downError;
+  await takeFromQuota(service);
+
   try {
     const response = await fetch(url, {
       ...init,
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(
+        isDown ? SAVED_ANSWER_TIMEOUT_MS : TIMEOUT_MS,
+      ),
     });
     if (!response.ok) {
       const reason = (await response.text()).slice(0, LOGGED_CHARACTERS);
@@ -45,8 +81,16 @@ async function request<T>(
         reportProviderFailure(service, `status ${response.status}`, reason);
       throw new UpstreamError(service, response.status);
     }
-    return { body: await read(response), fetchedAt: sentAt(response) };
+    const body = await read(response);
+    const fetchedAt = sentAt(response);
+    if (!mayBeSaved || Date.now() - Date.parse(fetchedAt) < FRESH_MS)
+      breaker.succeeded();
+    return { body, fetchedAt };
   } catch (error) {
+    if (!isOutage(error)) breaker.succeeded();
+    else if (isDown) throw downError;
+    else breaker.failed();
+
     if (error instanceof PublicError) throw error;
     if (error instanceof Error && error.name === "TimeoutError") {
       reportProviderFailure(service, "timed out");
