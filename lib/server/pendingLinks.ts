@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { APIError } from "better-auth/api";
-import { and, count, gt, sql } from "drizzle-orm";
+import { and, count, eq, gt, sql } from "drizzle-orm";
 import { getDb } from "./db";
 import { verification } from "./schema";
 
@@ -13,6 +14,18 @@ const isFor = (email: string) =>
 /** Removes unused sign-in links: they hold the address, and opening one would create the account again. */
 export async function deletePendingLinks(email: string): Promise<void> {
   await getDb().delete(verification).where(isFor(email));
+}
+
+/** Links are stored under this, so that nobody who reads the database can use them. */
+export const hashLinkToken = async (token: string) =>
+  createHash("sha256").update(token).digest("base64url");
+
+/** Removes one link, whose email never left. It would count towards the limit, though nobody has it. */
+export async function deleteUnsentLink(token: string): Promise<void> {
+  const identifier = `magic-link:${await hashLinkToken(token)}`; // as Better Auth names them
+  await getDb()
+    .delete(verification)
+    .where(eq(verification.identifier, identifier));
 }
 
 /** Refuses a new sign-in link while enough unused ones are in the inbox. Better Auth's other secrets have no address. */

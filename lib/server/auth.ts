@@ -7,7 +7,12 @@ import { getDb } from "./db";
 import { sendSignInEmail } from "./email";
 import { requiredEnv } from "./env";
 import { deleteExpiredSessions } from "./expiredSessions";
-import { deletePendingLinks, limitPendingLinks } from "./pendingLinks";
+import {
+  deletePendingLinks,
+  deleteUnsentLink,
+  hashLinkToken,
+  limitPendingLinks,
+} from "./pendingLinks";
 import { reportError } from "./report";
 import * as schema from "./schema";
 
@@ -38,6 +43,21 @@ const isExpected = (error: unknown) =>
 
 /** Google's identity token repeats the name and address, and is only needed during the sign-in itself. */
 const withoutIdToken = async () => ({ data: { idToken: null } });
+
+interface SignInLink {
+  email: string;
+  url: string;
+  token: string;
+}
+
+async function emailLink({ email, url, token }: SignInLink): Promise<void> {
+  try {
+    await sendSignInEmail(email, url, LINK_MINUTES);
+  } catch (error) {
+    await deleteUnsentLink(token);
+    throw error;
+  }
+}
 
 const createAuth = () =>
   betterAuth({
@@ -78,9 +98,8 @@ const createAuth = () =>
     plugins: [
       magicLink({
         expiresIn: LINK_MINUTES * 60,
-        storeToken: "hashed",
-        sendMagicLink: ({ email, url }) =>
-          sendSignInEmail(email, url, LINK_MINUTES),
+        storeToken: { type: "custom-hasher", hash: hashLinkToken },
+        sendMagicLink: emailLink,
       }),
     ],
   });

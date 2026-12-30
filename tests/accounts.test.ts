@@ -142,6 +142,7 @@ const restore = (cookie: string, id: string, body: unknown) =>
   );
 
 const sentEmails: { to: string; text: string }[] = [];
+let emailIsDown = false;
 
 async function requestLink(email: string): Promise<string> {
   const response = await authRoute.POST(
@@ -221,6 +222,7 @@ beforeAll(async () => {
     if (String(url) === "https://oauth2.googleapis.com/token")
       return Response.json(googleTokens);
     if (url !== "https://api.resend.com/emails") throw new Error(String(url));
+    if (emailIsDown) return new Response("{}", { status: 403 });
     sentEmails.push(JSON.parse(String(init.body)));
     return new Response("{}");
   });
@@ -285,6 +287,28 @@ describe("signing in", () => {
 
     await db.update(schema.verification).set({ expiresAt: new Date(0) });
     expect(await ask("flood@example.test", 10)).toBe(200);
+  });
+  it("does not count links that could not be emailed", async () => {
+    const email = "undelivered@example.test";
+    const delivered = await requestLink(email);
+    const failures = [];
+    emailIsDown = true;
+    for (let i = 0; i < 3; i++) {
+      const response = await authRoute.POST(
+        request("/api/auth/sign-in/magic-link", {
+          method: "POST",
+          body: { email },
+        }),
+      );
+      failures.push(response.status);
+    }
+    emailIsDown = false;
+    expect(failures.every((status) => status >= 500)).toBe(true);
+
+    await requestLink(email);
+    expect(cookieFrom(await authRoute.GET(request(delivered)))).toContain(
+      "session_token",
+    );
   });
   it("does not keep the link's token in readable form", async () => {
     const link = await requestLink("hashed@example.test");
