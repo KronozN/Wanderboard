@@ -133,6 +133,18 @@ describe("provider results", () => {
     for (const [, init] of fetchMock.mock.calls)
       expect(init?.signal).toBeInstanceOf(AbortSignal);
   });
+  it("logs a missing key for us, and tells travellers only what they need", async () => {
+    vi.stubEnv("GOOGLE_PLACES_API_KEY", "");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await getPlaces(request(PLACES));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      error: "Places aren't available right now. Try again later.",
+    });
+    expect(log.mock.calls.join()).toContain("GOOGLE_PLACES_API_KEY");
+    expect(fetchMock).not.toHaveBeenCalled();
+    log.mockRestore();
+  });
   it("drops results without a usable position", async () => {
     fetchMock.mockImplementation(async () =>
       json({

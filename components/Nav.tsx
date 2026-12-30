@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import icon from "@/app/icon.svg";
 import { useKeptFocus } from "@/hooks/useKeptFocus";
 import AccountMenu from "./account/AccountMenu";
 
@@ -19,6 +20,7 @@ export default function Nav() {
   return (
     <header className="nav">
       <Link href="/" className="brand">
+        <img src={icon.src} alt="" width={28} height={28} />
         Wanderboard
       </Link>
       <nav aria-label="Main">
