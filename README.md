@@ -24,6 +24,7 @@ pnpm test && pnpm typecheck
 - `lib/rateLimit.ts` limits API requests per visitor and in total. Each route sets its own limits.
 - `lib/server/quota.ts` caps what each billed Google service is asked in a day. The limits are settings in `.env.example`. With a database all server processes share one count. Without one, or when it doesn't answer, each process counts for itself.
 - `lib/server/pendingLinks.ts` allows an address 3 unused sign-in links at a time, so that nobody can flood an inbox. `next.config.mjs` sets the security headers. They don't restrict scripts.
+- `app/icon.svg` is the icon, in the browser tab and the header. `app/apple-icon.png` is the same drawing at 180 by 180 pixels with square corners, because phones round them. Replace both together.
 - `hooks/useKeptFocus.ts` keeps keyboard focus in place when its button is moved, removed or disabled.
 - `lib/circuitBreaker.ts` notices a provider that failed 5 times in a row. For 30 seconds travellers then get an answer at once instead of waiting, and one request at a time tests whether it is back. Saved forecasts and destinations are still shown.
 - `hooks/` holds state and data loading for the screens. `components/discover/`, `components/autoplan/` and `components/planner/` hold the parts of each screen.
