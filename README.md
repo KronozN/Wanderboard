@@ -76,5 +76,5 @@ Each stop costs 3 billed Google lookups, plus one on other days when bad weather
 - The app's daily limits don't know Google's own count, so set a daily quota on the key as well. The search limit covers about 50 plans built, trips opened or areas explored a day, because each takes 4 searches. Limits start again at midnight UTC. Until then, new plans wait (search), trips with places the area search didn't find don't open (search or details), photos are left out, and travel times are our estimates (routes).
 - **Not ready for commercial use.** See `docs/provider-licensing.md` for what each provider still needs, and the checklist in `docs/privacy-policy-draft.md`.
 ## Deploy
-- Vercel: push to GitHub, import the repo, add the env vars in Project Settings.
+- Vercel: push to GitHub, import the repo, add the env vars in Project Settings, for Production only: sign-in works only at the address in `BETTER_AUTH_URL`, so previews can't use it. `vercel.json` runs the app in Sydney, next to the database. If you move the database, change both.
 - Docker (add `--build-arg NEXT_PUBLIC_SENTRY_DSN=...` for error tracking): `docker build -t wanderboard . && docker run -p 3000:3000 --env-file .env.local wanderboard`
